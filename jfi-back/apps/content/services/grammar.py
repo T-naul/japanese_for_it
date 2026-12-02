@@ -11,7 +11,7 @@ from ..models.commons import (
     Tag,
 )
 from ..models.grammar import Grammar, GrammarExample
-from .services import FileImportService
+from .commons import FileImportService
 from .commons import get_tags
 
 import logging

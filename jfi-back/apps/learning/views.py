@@ -9,7 +9,7 @@ from rest_framework.views import APIView
 
 # pyrefly: ignore [missing-import]
 from apps.content.models.grammar import Grammar
-from apps.content.models.vocabulay import Vocabulary
+from apps.content.models.vocabulary import Vocabulary
 from apps.content.serializers import GrammarSerializer, VocabularyDetailSerializer
 
 from .models import StudyPlan, StudyPlanDay

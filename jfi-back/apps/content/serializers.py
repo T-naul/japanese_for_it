@@ -18,15 +18,57 @@ from .models.commons import (
 class TagCategorySerializer(serializers.ModelSerializer):
     class Meta:
         model = TagCategory
-        fields = ["id", "name", "slug", "is_single_select"]
+        fields = [
+            "id",
+            "name",
+            "slug",
+            "description",
+            "is_single_select",
+            "created_at",
+            "updated_at",
+        ]
+        read_only_fields = ["id", "created_at", "updated_at"]
 
 
 class TagSerializer(serializers.ModelSerializer):
     category = TagCategorySerializer(read_only=True)
+    category_id = serializers.PrimaryKeyRelatedField(
+        source="category",
+        queryset=TagCategory.objects.all(),
+        write_only=True,
+    )
 
     class Meta:
         model = Tag
-        fields = ["id", "name", "slug", "category"]
+        fields = [
+            "id",
+            "name",
+            "slug",
+            "description",
+            "category",
+            "category_id",
+            "created_at",
+            "updated_at",
+        ]
+        read_only_fields = ["id", "created_at", "updated_at"]
+
+    def validate(self, attrs):
+        category = attrs.get(
+            "category",
+            self.instance.category if self.instance else None,
+        )
+        slug = attrs.get("slug", self.instance.slug if self.instance else None)
+
+        if category and slug:
+            tags = Tag.objects.filter(category=category, slug=slug)
+            if self.instance:
+                tags = tags.exclude(pk=self.instance.pk)
+            if tags.exists():
+                raise serializers.ValidationError(
+                    {"slug": "A tag with this slug already exists in this category."}
+                )
+
+        return attrs
 
 
 class GrammarExampleSerializer(serializers.ModelSerializer):

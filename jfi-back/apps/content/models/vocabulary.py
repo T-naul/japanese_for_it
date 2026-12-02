@@ -2,6 +2,7 @@ from django.db import models
 
 import uuid
 from .commons import Tag, ContentStatus
+from .kanji import Kanji
 
 
 class VocabularyMeaning(models.Model):
@@ -67,7 +68,7 @@ class Vocabulary(models.Model):
     reading = models.CharField(max_length=100)
 
     kanjis = models.ManyToManyField(
-        "Kanji",
+        Kanji,
         blank=True,
         related_name="vocabularies",
     )

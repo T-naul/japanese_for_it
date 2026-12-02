@@ -8,18 +8,50 @@ from django_filters.rest_framework import DjangoFilterBackend
 
 from .models.grammar import Grammar
 from .models.vocabulary import  Vocabulary
+from .models.commons import Tag, TagCategory
 from .pagination import StandardResultsSetPagination
 from .serializers import (
     FileImportSerializer,
     GrammarSerializer,
+    TagCategorySerializer,
+    TagSerializer,
     VocabularyDetailSerializer,
     VocabularyListSerializer,
 )
 from .services.vocabulary import  VocabularyService
 from .services.grammar import GrammarService
+from .services.tags import TagService
 
 import logging
 logger = logging.getLogger(__name__)
+
+
+class TagCategoryViewSet(viewsets.ModelViewSet):
+    queryset = TagCategory.objects.all()
+    serializer_class = TagCategorySerializer
+    permission_classes = [IsAdminUser]
+    filter_backends = [filters.SearchFilter, DjangoFilterBackend]
+    filterset_fields = ["is_single_select"]
+    search_fields = ["name", "slug", "description"]
+
+    def destroy(self, request, *args, **kwargs):
+        category = self.get_object()
+        if not TagService.delete_category(category=category):
+            return Response(
+                {"detail": "Không thể xóa danh mục đang chứa thẻ."},
+                status=status.HTTP_409_CONFLICT,
+            )
+        return Response(status=status.HTTP_204_NO_CONTENT)
+
+
+class TagViewSet(viewsets.ModelViewSet):
+    queryset = Tag.objects.select_related("category").all()
+    serializer_class = TagSerializer
+    permission_classes = [IsAdminUser]
+    filter_backends = [DjangoFilterBackend, filters.SearchFilter]
+    filterset_fields = ["category"]
+    search_fields = ["name", "slug", "description"]
+
 
 class VocabularyViewSet(viewsets.ModelViewSet):
     queryset = Vocabulary.objects.all().prefetch_related(
