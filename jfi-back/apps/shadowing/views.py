@@ -1,3 +1,4 @@
+import logging
 from django.http import Http404
 from django_filters.rest_framework import DjangoFilterBackend
 from drf_spectacular.types import OpenApiTypes
@@ -5,7 +6,7 @@ from drf_spectacular.utils import OpenApiParameter, extend_schema, extend_schema
 from rest_framework import exceptions, filters, status, viewsets
 from rest_framework.decorators import action
 from rest_framework.parsers import FormParser, JSONParser, MultiPartParser
-from rest_framework.permissions import IsAdminUser, IsAuthenticated
+from rest_framework.permissions import AllowAny, IsAdminUser, IsAuthenticated
 from rest_framework.response import Response
 
 from .models import ShadowingVideo, UserShadowingVideo
@@ -31,6 +32,8 @@ from .services import (
     ShadowingVideoService,
 )
 from .processing.exceptions import VideoValidationError
+
+logger = logging.getLogger("apps.shadowing")
 
 
 @extend_schema_view(
@@ -94,6 +97,8 @@ class ShadowingVideoViewSet(viewsets.ModelViewSet):
     def get_permissions(self):
         if self.action in ["create", "update", "partial_update", "destroy", "processing_status"]:
             return [IsAdminUser()]
+        if self.action in ["retrieve", "segments", "list"]:
+            return [AllowAny()]
         return [IsAuthenticated()]
 
     def get_queryset(self):
@@ -111,10 +116,34 @@ class ShadowingVideoViewSet(viewsets.ModelViewSet):
         return ShadowingVideoDetailSerializer
 
     def create(self, request, *args, **kwargs):
-        serializer = self.get_serializer(data=request.data)
-        serializer.is_valid(raise_exception=True)
-
         file_obj = request.FILES.get("video_file")
+        user = request.user
+        user_str = f"{user.email} (id={user.id})" if (user and user.is_authenticated) else "Anonymous"
+
+        file_info = None
+        if file_obj:
+            file_info = {
+                "name": getattr(file_obj, "name", "unknown"),
+                "size_bytes": getattr(file_obj, "size", 0),
+                "content_type": getattr(file_obj, "content_type", "unknown"),
+            }
+
+        logger.info(
+            "POST /api/shadowing/videos/ upload initiated by %s. File: %s. Form keys: %s",
+            user_str,
+            file_info,
+            list(request.data.keys()),
+        )
+
+        serializer = self.get_serializer(data=request.data)
+        if not serializer.is_valid():
+            logger.warning(
+                "POST /api/shadowing/videos/ serializer validation failed for %s. Errors: %s",
+                user_str,
+                serializer.errors,
+            )
+            return Response(serializer.errors, status=status.HTTP_400_BAD_REQUEST)
+
         try:
             video, job = ShadowingVideoService.create_video(
                 user=request.user,
@@ -122,7 +151,19 @@ class ShadowingVideoViewSet(viewsets.ModelViewSet):
                 file_obj=file_obj,
             )
         except VideoValidationError as e:
+            logger.warning("VideoValidationError for user=%s: %s", user_str, e)
             raise exceptions.ValidationError({"video_file": str(e)})
+        except Exception as e:
+            logger.exception("Unexpected error creating video for user=%s: %s", user_str, e)
+            raise
+
+        logger.info(
+            "POST /api/shadowing/videos/ successful for %s. Created video_id=%s, title='%s', job_id=%s",
+            user_str,
+            video.id,
+            video.title,
+            job.id if job else None,
+        )
 
         job_status_data = ShadowingProcessingService.get_video_processing_status(video)
         response_data = {

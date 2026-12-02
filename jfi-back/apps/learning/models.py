@@ -5,7 +5,7 @@ import uuid
 from django.conf import settings
 from django.db import models
 
-from apps.content.models import JLPTLevel
+from apps.content.models.commons import JLPTLevel
 
 
 class StudyPlanStatus(models.TextChoices):

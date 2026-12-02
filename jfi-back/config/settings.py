@@ -84,6 +84,7 @@ CELERY_RESULT_SERIALIZER = "json"
 
 REST_FRAMEWORK = {
     "DEFAULT_SCHEMA_CLASS": "drf_spectacular.openapi.AutoSchema",
+    "EXCEPTION_HANDLER": "config.exceptions.custom_exception_handler",
     "DEFAULT_AUTHENTICATION_CLASSES": [
         "rest_framework_simplejwt.authentication.JWTAuthentication",
         "rest_framework.authentication.SessionAuthentication",
@@ -93,6 +94,88 @@ REST_FRAMEWORK = {
     "DEFAULT_FILTER_BACKENDS": [
         "django_filters.rest_framework.DjangoFilterBackend",
     ],
+}
+
+# Logging Configuration & Log Directory
+LOGS_DIR = BASE_DIR / "logs"
+LOGS_DIR.mkdir(parents=True, exist_ok=True)
+
+LOGGING = {
+    "version": 1,
+    "disable_existing_loggers": False,
+    "formatters": {
+        "verbose": {
+            "format": "[%(asctime)s] [%(levelname)s] [%(name)s:%(lineno)d] %(message)s",
+            "datefmt": "%Y-%m-%d %H:%M:%S",
+        },
+        "simple": {
+            "format": "[%(asctime)s] [%(levelname)s] %(message)s",
+            "datefmt": "%Y-%m-%d %H:%M:%S",
+        },
+    },
+    "handlers": {
+        "console": {
+            "class": "logging.StreamHandler",
+            "formatter": "verbose",
+        },
+        "app_file": {
+            "class": "logging.handlers.RotatingFileHandler",
+            "filename": str(LOGS_DIR / "app.log"),
+            "maxBytes": 10 * 1024 * 1024,
+            "backupCount": 5,
+            "formatter": "verbose",
+            "encoding": "utf-8",
+        },
+        "errors_file": {
+            "class": "logging.handlers.RotatingFileHandler",
+            "filename": str(LOGS_DIR / "errors.log"),
+            "maxBytes": 10 * 1024 * 1024,
+            "backupCount": 5,
+            "level": "WARNING",
+            "formatter": "verbose",
+            "encoding": "utf-8",
+        },
+        "materials_file": {
+            "class": "logging.handlers.RotatingFileHandler",
+            "filename": str(LOGS_DIR / "materials.log"),
+            "maxBytes": 10 * 1024 * 1024,
+            "backupCount": 5,
+            "formatter": "verbose",
+            "encoding": "utf-8",
+        },
+    },
+    "loggers": {
+        "django": {
+            "handlers": ["console", "app_file"],
+            "level": "INFO",
+            "propagate": True,
+        },
+        "django.request": {
+            "handlers": ["console", "errors_file", "app_file"],
+            "level": "INFO",
+            "propagate": False,
+        },
+        "apps": {
+            "handlers": ["console", "app_file", "errors_file"],
+            "level": "INFO",
+            "propagate": True,
+        },
+        "apps.materials": {
+            "handlers": ["console", "app_file", "materials_file", "errors_file"],
+            "level": "INFO",
+            "propagate": False,
+        },
+        "apps.shadowing": {
+            "handlers": ["console", "app_file", "errors_file"],
+            "level": "INFO",
+            "propagate": False,
+        },
+        "apps.jobs": {
+            "handlers": ["console", "app_file", "errors_file"],
+            "level": "INFO",
+            "propagate": False,
+        },
+    },
 }
 
 SPECTACULAR_SETTINGS = {
@@ -189,6 +272,13 @@ STATIC_URL = 'static/'
 
 # Video Shadowing settings
 MAX_SHADOWING_VIDEO_SIZE_MB = env.int("MAX_SHADOWING_VIDEO_SIZE_MB", default=500)
+
+# AI & OCR processing settings
+AI_API_BASE = env("AI_API_BASE", default="http://host.docker.internal:8081/v1")
+AI_API_KEY = env("AI_API_KEY", default="sk-gemini")
+AI_MODEL_NAME = env("AI_MODEL_NAME", default="gemini-3.7-flash")
+OCR_ENABLED = env.bool("OCR_ENABLED", default=True)
+OCR_LANGUAGES = env("OCR_LANGUAGES", default="jpn")
 
 # Default primary key field type
 # https://docs.djangoproject.com/en/5.0/ref/settings/#default-auto-field

@@ -18,7 +18,11 @@ from .exceptions import (
 from .ffmpeg import FFmpegAudioExtractor
 from .normalizer import TranscriptNormalizer
 from .persistence import ShadowingPersistenceService
-from .transcription import MockTranscriptionService, TranscriptionService
+from .transcription import (
+    MockTranscriptionService,
+    TranscriptionService,
+    WhisperTranscriptionService,
+)
 from .validator import TranscriptValidator, VideoValidator
 
 logger = logging.getLogger(__name__)
@@ -42,8 +46,16 @@ class ShadowingProcessingPipeline:
         persistence_service: Optional[ShadowingPersistenceService] = None,
     ):
         self.audio_extractor = audio_extractor or FFmpegAudioExtractor()
-        self.transcription_service = transcription_service or MockTranscriptionService()
+        if transcription_service is not None:
+            self.transcription_service = transcription_service
+        else:
+            try:
+                self.transcription_service = WhisperTranscriptionService()
+            except Exception as e:
+                logger.warning("Could not initialize WhisperTranscriptionService, falling back to Mock: %s", e)
+                self.transcription_service = MockTranscriptionService()
         self.persistence_service = persistence_service or ShadowingPersistenceService()
+
 
     def run(self, video_id: str, job_id: str):
         # 1. Load video and job
@@ -168,6 +180,10 @@ class ShadowingProcessingPipeline:
                 language=video.language or "ja",
             )
 
+            # Refresh stale DB connections after long transcription operation
+            from django.db import close_old_connections
+            close_old_connections()
+
             # 10. Normalize transcript segments
             ProcessingJobService.update_progress(
                 job,
@@ -210,6 +226,9 @@ class ShadowingProcessingPipeline:
             return {"status": "ready", "video_id": str(video.id), "segments_count": len(normalized_segments)}
 
         except Exception as exc:
+            from django.db import close_old_connections
+            close_old_connections()
+
             # Map exception to safe user-facing message
             safe_error_msg = self._get_safe_error_message(exc)
             logger.exception("Pipeline failed for video_id=%s, job_id=%s: %s", video_id, job_id, str(exc))

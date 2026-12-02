@@ -1,3 +1,4 @@
+import logging
 from django.http import Http404
 from django.shortcuts import get_object_or_404
 from django_filters.rest_framework import DjangoFilterBackend
@@ -30,6 +31,8 @@ from .services import (
     MaterialService,
     ProcessingService,
 )
+
+logger = logging.getLogger("apps.materials")
 
 
 @extend_schema_view(
@@ -107,14 +110,54 @@ class LearningMaterialViewSet(viewsets.ModelViewSet):
         return MaterialDetailSerializer
 
     def create(self, request, *args, **kwargs):
-        serializer = self.get_serializer(data=request.data)
-        serializer.is_valid(raise_exception=True)
-
         file_obj = request.FILES.get("file")
-        material, job = MaterialService.create_material(
-            user=request.user,
-            data=serializer.validated_data,
-            file_obj=file_obj,
+        user = request.user
+        user_str = f"{user.email} (id={user.id})" if (user and user.is_authenticated) else "Anonymous"
+
+        file_info = None
+        if file_obj:
+            file_info = {
+                "name": getattr(file_obj, "name", "unknown"),
+                "size_bytes": getattr(file_obj, "size", 0),
+                "content_type": getattr(file_obj, "content_type", "unknown"),
+            }
+
+        logger.info(
+            "POST /api/materials/ upload initiated by %s. File: %s. Form keys: %s",
+            user_str,
+            file_info,
+            list(request.data.keys()),
+        )
+
+        serializer = self.get_serializer(data=request.data)
+        if not serializer.is_valid():
+            logger.warning(
+                "POST /api/materials/ serializer validation failed for %s. Errors: %s",
+                user_str,
+                serializer.errors,
+            )
+            return Response(serializer.errors, status=status.HTTP_400_BAD_REQUEST)
+
+        try:
+            material, job = MaterialService.create_material(
+                user=request.user,
+                data=serializer.validated_data,
+                file_obj=file_obj,
+            )
+        except Exception as e:
+            logger.exception(
+                "POST /api/materials/ failed in MaterialService.create_material for %s: %s",
+                user_str,
+                e,
+            )
+            raise
+
+        logger.info(
+            "POST /api/materials/ successful for %s. Created material_id=%s, title='%s', job_id=%s",
+            user_str,
+            material.id,
+            material.title,
+            job.id,
         )
 
         job_status_data = ProcessingService.get_material_processing_status(material)

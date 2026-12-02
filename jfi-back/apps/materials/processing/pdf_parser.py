@@ -74,6 +74,7 @@ class PDFParser:
                     "page_number": idx,
                     "char_count": len(text),
                     "has_text": has_text,
+                    "file_path": file_path,
                 }
                 parsed_pages.append(
                     ParsedPage(

@@ -23,20 +23,20 @@ import {
 export default function AdminDashboardPage() {
   const [vocabularies, setVocabularies] = useState<Vocabulary[]>([]);
   const [grammars, setGrammars] = useState<Grammar[]>([]);
-  const [sources, setSources] = useState<Source[]>([]);
+  // const [sources, setSources] = useState<Source[]>([]);
   const [loading, setLoading] = useState(true);
 
   useEffect(() => {
     async function loadData() {
       try {
-        const [vData, gData, sData] = await Promise.all([
+        const [vData, gData] = await Promise.all([
           contentApi.getVocabularies({ page_size: 100 }),
           contentApi.getGrammars({ page_size: 100 }),
-          contentApi.getSources({ page_size: 100 }),
+          // contentApi.getSources({ page_size: 100 }),
         ]);
         setVocabularies(vData.results || []);
         setGrammars(gData.results || []);
-        setSources(sData.results || []);
+        // setSources(sData.results || []);
       } catch (err) {
         console.error('Failed to fetch admin dashboard data:', err);
       } finally {
@@ -48,7 +48,7 @@ export default function AdminDashboardPage() {
 
   const totalVocab = vocabularies.length;
   const totalGrammar = grammars.length;
-  const totalSources = sources.length;
+  // const totalSources = sources.length;
 
   const pendingVocabReview = vocabularies.filter(
     (v) => v.status === 'upload' || v.status === 'review'
@@ -86,18 +86,18 @@ export default function AdminDashboardPage() {
     <AdminLayout>
       <div className="space-y-8">
         {/* Top Banner */}
-        <div className="relative overflow-hidden rounded-2xl bg-gradient-to-r from-indigo-900/60 via-purple-900/40 to-slate-900 p-6 md:p-8 border border-indigo-500/20 shadow-2xl">
-          <div className="absolute -right-10 -bottom-10 w-64 h-64 bg-indigo-500/10 rounded-full blur-3xl pointer-events-none" />
+        <div className="relative overflow-hidden rounded-2xl bg-gradient-to-r from-indigo-50 via-violet-50 to-[#faf9f6] p-6 md:p-8 border border-indigo-100 shadow-sm">
+          <div className="absolute -right-10 -bottom-10 w-64 h-64 bg-indigo-200/40 rounded-full blur-3xl pointer-events-none" />
           <div className="relative z-10 flex flex-col md:flex-row md:items-center justify-between gap-6">
             <div>
-              <div className="inline-flex items-center gap-2 px-3 py-1 rounded-full bg-indigo-500/20 border border-indigo-500/30 text-indigo-300 text-xs font-semibold mb-3">
+              <div className="inline-flex items-center gap-2 px-3 py-1 rounded-full bg-indigo-100 border border-indigo-200 text-indigo-700 text-xs font-semibold mb-3">
                 <Sparkles className="w-3.5 h-3.5" />
                 Hệ Thống Nội Dung Lõi (Content Domain)
               </div>
-              <h1 className="text-2xl md:text-3xl font-extrabold text-white tracking-tight">
+              <h1 className="text-2xl md:text-3xl font-extrabold text-stone-900 tracking-tight">
                 Tổng quan Hệ thống Admin JFI
               </h1>
-              <p className="text-slate-300 text-sm mt-1 max-w-2xl leading-relaxed">
+              <p className="text-stone-600 text-sm mt-1 max-w-2xl leading-relaxed">
                 Quản lý kho dữ liệu Từ vựng IT, Cấu trúc Ngữ pháp chuyên ngành và Nguồn tài liệu tham khảo cho nền tảng Japanese for IT.
               </p>
             </div>
@@ -111,7 +111,7 @@ export default function AdminDashboardPage() {
               </Link>
               <Link
                 href="/admin/grammars"
-                className="flex items-center gap-2 px-4 py-2.5 rounded-xl bg-slate-800 hover:bg-slate-700 text-slate-200 font-medium text-sm border border-slate-700 transition hover:-translate-y-0.5"
+                className="flex items-center gap-2 px-4 py-2.5 rounded-xl bg-white hover:bg-stone-100 text-stone-700 font-medium text-sm border border-stone-200 transition hover:-translate-y-0.5"
               >
                 <Plus className="w-4 h-4" />
                 Thêm Ngữ Pháp
@@ -180,7 +180,7 @@ export default function AdminDashboardPage() {
             </div>
           </div>
 
-          {/* Card 3: Total Sources */}
+          {/* Card 3: Total Sources 
           <div className="p-5 rounded-2xl bg-slate-900/80 border border-slate-800 hover:border-slate-700 transition relative overflow-hidden group">
             <div className="flex items-center justify-between">
               <span className="text-xs font-semibold text-slate-400 uppercase tracking-wider">
@@ -207,7 +207,7 @@ export default function AdminDashboardPage() {
                 Quản lý <ArrowUpRight className="w-3 h-3" />
               </Link>
             </div>
-          </div>
+          </div>*/}
 
           {/* Card 4: Review Queue */}
           <div className="p-5 rounded-2xl bg-gradient-to-br from-amber-500/10 via-slate-900 to-slate-900 border border-amber-500/30 hover:border-amber-500/50 transition relative overflow-hidden group">

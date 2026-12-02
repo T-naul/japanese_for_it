@@ -1,4 +1,4 @@
-import axios from 'axios';
+import axios from "axios";
 import {
   Vocabulary,
   Grammar,
@@ -28,43 +28,49 @@ import {
   UserShadowingVideo,
   UserShadowingDetail,
   SegmentCompletionResult,
-} from '@/types';
+  ProcessingJobStatus,
+  MaterialCreateResult,
+  ShadowingVideoCreateResult,
+  AdminMaterialQueryParams,
+  AdminVideoQueryParams,
+  GrammarPayload,
+} from "@/types";
 
 export const API_BASE_URL =
-  process.env.ADMIN_BASE_URL ||
-  process.env.NEXT_PUBLIC_API_URL ||
-  '/api/content';
+  process.env.ADMIN_BASE_URL || process.env.NEXT_PUBLIC_API_URL || "/api";
 
 export const BACKEND_ROOT_URL =
   process.env.NEXT_PUBLIC_BACKEND_URL ||
-  (process.env.ADMIN_BASE_URL ? process.env.ADMIN_BASE_URL.replace(/\/api\/content\/?$/, '') : '') ||
-  '';
+  (process.env.ADMIN_BASE_URL
+    ? process.env.ADMIN_BASE_URL.replace(/\/api\/content\/?$/, "")
+    : "") ||
+  "";
 
 export const AUTH_API_URL = `/api/auth`;
 
 // ---------------- Token & User Storage Helpers ----------------
-export const TOKEN_STORAGE_KEY = 'jfi_access_token';
-export const REFRESH_STORAGE_KEY = 'jfi_refresh_token';
-export const USER_STORAGE_KEY = 'jfi_auth_user';
+export const TOKEN_STORAGE_KEY = "jfi_access_token";
+export const REFRESH_STORAGE_KEY = "jfi_refresh_token";
+export const USER_STORAGE_KEY = "jfi_auth_user";
 
 export const authStorage = {
   getAccessToken: (): string | null => {
-    if (typeof window === 'undefined') return null;
+    if (typeof window === "undefined") return null;
     return localStorage.getItem(TOKEN_STORAGE_KEY);
   },
   getRefreshToken: (): string | null => {
-    if (typeof window === 'undefined') return null;
+    if (typeof window === "undefined") return null;
     return localStorage.getItem(REFRESH_STORAGE_KEY);
   },
   setTokens: (access: string, refresh?: string) => {
-    if (typeof window === 'undefined') return;
+    if (typeof window === "undefined") return;
     localStorage.setItem(TOKEN_STORAGE_KEY, access);
     if (refresh) {
       localStorage.setItem(REFRESH_STORAGE_KEY, refresh);
     }
   },
   getUser: (): User | null => {
-    if (typeof window === 'undefined') return null;
+    if (typeof window === "undefined") return null;
     try {
       const data = localStorage.getItem(USER_STORAGE_KEY);
       return data ? JSON.parse(data) : null;
@@ -73,11 +79,11 @@ export const authStorage = {
     }
   },
   setUser: (user: User) => {
-    if (typeof window === 'undefined') return;
+    if (typeof window === "undefined") return;
     localStorage.setItem(USER_STORAGE_KEY, JSON.stringify(user));
   },
   clear: () => {
-    if (typeof window === 'undefined') return;
+    if (typeof window === "undefined") return;
     localStorage.removeItem(TOKEN_STORAGE_KEY);
     localStorage.removeItem(REFRESH_STORAGE_KEY);
     localStorage.removeItem(USER_STORAGE_KEY);
@@ -86,10 +92,10 @@ export const authStorage = {
 
 // Axios Instance
 export const apiClient = axios.create({
-  baseURL: API_BASE_URL,
+  baseURL: `${API_BASE_URL}`,
   headers: {
-    'Content-Type': 'application/json',
-    Accept: 'application/json',
+    "Content-Type": "application/json",
+    Accept: "application/json",
   },
   timeout: 10000,
 });
@@ -117,19 +123,23 @@ apiClient.interceptors.response.use(
       }
     }
     return Promise.reject(error);
-  }
+  },
 );
 
 // ---------------- Auth API ----------------
 export const authApi = {
   login: async (credentials: LoginCredentials): Promise<AuthResponse> => {
-    const res = await axios.post<AuthResponse>(`${AUTH_API_URL}/login/`, credentials, {
-      headers: {
-        'Content-Type': 'application/json',
-        Accept: 'application/json',
+    const res = await axios.post<AuthResponse>(
+      `${AUTH_API_URL}/login/`,
+      credentials,
+      {
+        headers: {
+          "Content-Type": "application/json",
+          Accept: "application/json",
+        },
+        timeout: 10000,
       },
-      timeout: 10000,
-    });
+    );
     if (res.data.access) {
       authStorage.setTokens(res.data.access, res.data.refresh);
     }
@@ -142,12 +152,12 @@ export const authApi = {
   getCurrentUser: async (token?: string): Promise<User> => {
     const accessToken = token || authStorage.getAccessToken();
     if (!accessToken) {
-      throw new Error('No access token available');
+      throw new Error("No access token available");
     }
     const res = await axios.get<User>(`${AUTH_API_URL}/me/`, {
       headers: {
         Authorization: `Bearer ${accessToken}`,
-        Accept: 'application/json',
+        Accept: "application/json",
       },
       timeout: 10000,
     });
@@ -166,13 +176,13 @@ export const authApi = {
           {
             headers: {
               Authorization: `Bearer ${token}`,
-              'Content-Type': 'application/json',
+              "Content-Type": "application/json",
             },
             timeout: 5000,
-          }
+          },
         );
       } catch (err) {
-        console.warn('Backend logout failed or token already invalid', err);
+        console.warn("Backend logout failed or token already invalid", err);
       }
     }
     authStorage.clear();
@@ -185,7 +195,7 @@ export const authApi = {
       const res = await axios.post<{ access: string }>(
         `${AUTH_API_URL}/refresh/`,
         { refresh },
-        { timeout: 5000 }
+        { timeout: 5000 },
       );
       if (res.data?.access) {
         authStorage.setTokens(res.data.access);
@@ -210,10 +220,14 @@ export const learningApi = {
         {
           headers: { Authorization: `Bearer ${token}` },
           timeout: 10000,
-        }
+        },
       );
       if (Array.isArray(res.data)) return res.data;
-      if (res.data && 'results' in res.data && Array.isArray(res.data.results)) {
+      if (
+        res.data &&
+        "results" in res.data &&
+        Array.isArray(res.data.results)
+      ) {
         return res.data.results;
       }
       return [];
@@ -231,7 +245,7 @@ export const learningApi = {
         {
           headers: { Authorization: `Bearer ${token}` },
           timeout: 10000,
-        }
+        },
       );
       return Array.isArray(res.data) ? res.data : [];
     } catch {
@@ -239,17 +253,20 @@ export const learningApi = {
     }
   },
 
-  getDayProgress: async (planId: string, dayId: string): Promise<StudyPlanDayProgress> => {
+  getDayProgress: async (
+    planId: string,
+    dayId: string,
+  ): Promise<StudyPlanDayProgress> => {
     const token = authStorage.getAccessToken();
     if (!token) {
-      throw new Error('Not authenticated');
+      throw new Error("Not authenticated");
     }
     const res = await axios.get<StudyPlanDayProgress>(
       `${BACKEND_ROOT_URL}/api/learning/plans/${planId}/days/${dayId}/progress/`,
       {
         headers: { Authorization: `Bearer ${token}` },
         timeout: 10000,
-      }
+      },
     );
     return res.data;
   },
@@ -261,7 +278,7 @@ export const learningApi = {
     }
 
     const plans = await learningApi.getPlans();
-    const activePlan = plans.find((p) => p.status === 'active') || plans[0];
+    const activePlan = plans.find((p) => p.status === "active") || plans[0];
 
     if (!activePlan) {
       return { hasActivePlan: false, isToday: false };
@@ -274,7 +291,7 @@ export const learningApi = {
 
     // Format local date YYYY-MM-DD
     const now = new Date();
-    const todayStr = `${now.getFullYear()}-${String(now.getMonth() + 1).padStart(2, '0')}-${String(now.getDate()).padStart(2, '0')}`;
+    const todayStr = `${now.getFullYear()}-${String(now.getMonth() + 1).padStart(2, "0")}-${String(now.getDate()).padStart(2, "0")}`;
 
     // Find day for today
     let matchedDay = days.find((d) => d.date === todayStr);
@@ -291,7 +308,10 @@ export const learningApi = {
     }
 
     try {
-      const progress = await learningApi.getDayProgress(activePlan.id, matchedDay.id);
+      const progress = await learningApi.getDayProgress(
+        activePlan.id,
+        matchedDay.id,
+      );
       return {
         hasActivePlan: true,
         plan: activePlan,
@@ -321,7 +341,7 @@ export const reviewApi = {
         {
           headers: { Authorization: `Bearer ${token}` },
           timeout: 10000,
-        }
+        },
       );
       return res.data;
     } catch {
@@ -332,20 +352,27 @@ export const reviewApi = {
 
 // ---------------- Materials API ----------------
 export const materialsApi = {
-  getMaterials: async (params?: { level?: string; search?: string }): Promise<LearningMaterial[]> => {
+  getMaterials: async (params?: {
+    level?: string;
+    search?: string;
+  }): Promise<LearningMaterial[]> => {
     const token = authStorage.getAccessToken();
     const config: any = { timeout: 10000, params: {} };
     if (token) config.headers = { Authorization: `Bearer ${token}` };
-    if (params?.level && params.level !== 'ALL') config.params.level = params.level;
+    if (params?.level && params.level !== "ALL")
+      config.params.level = params.level;
     if (params?.search) config.params.search = params.search;
 
     try {
-      const res = await axios.get<LearningMaterial[] | { results: LearningMaterial[] }>(
-        `${BACKEND_ROOT_URL}/api/materials/`,
-        config
-      );
+      const res = await axios.get<
+        LearningMaterial[] | { results: LearningMaterial[] }
+      >(`${BACKEND_ROOT_URL}/api/materials/`, config);
       if (Array.isArray(res.data)) return res.data;
-      if (res.data && 'results' in res.data && Array.isArray(res.data.results)) {
+      if (
+        res.data &&
+        "results" in res.data &&
+        Array.isArray(res.data.results)
+      ) {
         return res.data.results;
       }
       return [];
@@ -359,7 +386,10 @@ export const materialsApi = {
     const config: any = { timeout: 10000 };
     if (token) config.headers = { Authorization: `Bearer ${token}` };
     try {
-      const res = await axios.get<LearningMaterial>(`${BACKEND_ROOT_URL}/api/materials/${id}/`, config);
+      const res = await axios.get<LearningMaterial>(
+        `${BACKEND_ROOT_URL}/api/materials/${id}/`,
+        config,
+      );
       return res.data;
     } catch {
       return null;
@@ -373,7 +403,7 @@ export const materialsApi = {
     try {
       const res = await axios.get<MaterialLesson[]>(
         `${BACKEND_ROOT_URL}/api/materials/${materialId}/lessons/`,
-        config
+        config,
       );
       return Array.isArray(res.data) ? res.data : [];
     } catch {
@@ -381,14 +411,17 @@ export const materialsApi = {
     }
   },
 
-  getLessonDetail: async (materialId: string, lessonId: string): Promise<MaterialLesson | null> => {
+  getLessonDetail: async (
+    materialId: string,
+    lessonId: string,
+  ): Promise<MaterialLesson | null> => {
     const token = authStorage.getAccessToken();
     const config: any = { timeout: 10000 };
     if (token) config.headers = { Authorization: `Bearer ${token}` };
     try {
       const res = await axios.get<MaterialLesson>(
         `${BACKEND_ROOT_URL}/api/materials/${materialId}/lessons/${lessonId}/`,
-        config
+        config,
       );
       return res.data;
     } catch {
@@ -396,14 +429,17 @@ export const materialsApi = {
     }
   },
 
-  getLessonSections: async (materialId: string, lessonId: string): Promise<MaterialSection[]> => {
+  getLessonSections: async (
+    materialId: string,
+    lessonId: string,
+  ): Promise<MaterialSection[]> => {
     const token = authStorage.getAccessToken();
     const config: any = { timeout: 10000 };
     if (token) config.headers = { Authorization: `Bearer ${token}` };
     try {
       const res = await axios.get<MaterialSection[]>(
         `${BACKEND_ROOT_URL}/api/materials/${materialId}/lessons/${lessonId}/sections/`,
-        config
+        config,
       );
       return Array.isArray(res.data) ? res.data : [];
     } catch {
@@ -411,19 +447,101 @@ export const materialsApi = {
     }
   },
 
-  enroll: async (materialId: string): Promise<{ enrolled: boolean; material_id: string; status: string } | null> => {
+  enroll: async (
+    materialId: string,
+  ): Promise<{
+    enrolled: boolean;
+    material_id: string;
+    status: string;
+  } | null> => {
     const token = authStorage.getAccessToken();
     if (!token) return null;
     try {
       const res = await axios.post(
         `${BACKEND_ROOT_URL}/api/materials/${materialId}/enroll/`,
         {},
-        { headers: { Authorization: `Bearer ${token}` }, timeout: 10000 }
+        { headers: { Authorization: `Bearer ${token}` }, timeout: 10000 },
       );
       return res.data;
     } catch {
       return null;
     }
+  },
+
+  getMaterialsPaginated: async (
+    params?: AdminMaterialQueryParams,
+  ): Promise<PaginatedResponse<LearningMaterial>> => {
+    const token = authStorage.getAccessToken();
+    const config: any = { timeout: 15000, params: {} };
+    if (token) config.headers = { Authorization: `Bearer ${token}` };
+    if (params?.page) config.params.page = params.page;
+    if (params?.page_size) config.params.page_size = params.page_size;
+    if (params?.status && params.status !== "ALL")
+      config.params.status = params.status;
+    if (params?.level && params.level !== "ALL")
+      config.params.level = params.level;
+    if (params?.material_type && params.material_type !== "ALL")
+      config.params.material_type = params.material_type;
+    if (params?.search) config.params.search = params.search;
+    if (params?.ordering) config.params.ordering = params.ordering;
+
+    const res = await axios.get<PaginatedResponse<LearningMaterial>>(
+      `${BACKEND_ROOT_URL}/api/materials/`,
+      config,
+    );
+    if (res.data && "results" in res.data) {
+      return res.data;
+    }
+    const arrayData = Array.isArray(res.data) ? res.data : [];
+    return {
+      count: arrayData.length,
+      next: null,
+      previous: null,
+      results: arrayData,
+    };
+  },
+
+  uploadMaterial: async (formData: FormData): Promise<MaterialCreateResult> => {
+    const token = authStorage.getAccessToken();
+    const headers: Record<string, string> = {};
+    if (token) headers.Authorization = `Bearer ${token}`;
+
+    const res = await axios.post<MaterialCreateResult>(
+      `${BACKEND_ROOT_URL}/api/materials/`,
+      formData,
+      {
+        headers,
+        timeout: 120000,
+      },
+    );
+    return res.data;
+  },
+
+  getMaterialProcessing: async (
+    id: string,
+  ): Promise<ProcessingJobStatus | null> => {
+    const token = authStorage.getAccessToken();
+    const config: any = { timeout: 10000 };
+    if (token) config.headers = { Authorization: `Bearer ${token}` };
+    try {
+      const res = await axios.get<ProcessingJobStatus>(
+        `${BACKEND_ROOT_URL}/api/materials/${id}/processing/`,
+        config,
+      );
+      return res.data;
+    } catch {
+      return null;
+    }
+  },
+
+  deleteMaterial: async (id: string): Promise<void> => {
+    const token = authStorage.getAccessToken();
+    const headers: Record<string, string> = {};
+    if (token) headers.Authorization = `Bearer ${token}`;
+    await axios.delete(`${BACKEND_ROOT_URL}/api/materials/${id}/`, {
+      headers,
+      timeout: 10000,
+    });
   },
 };
 
@@ -437,10 +555,14 @@ export const userMaterialsApi = {
         {
           headers: { Authorization: `Bearer ${token}` },
           timeout: 10000,
-        }
+        },
       );
       if (Array.isArray(res.data)) return res.data;
-      if (res.data && 'results' in res.data && Array.isArray(res.data.results)) {
+      if (
+        res.data &&
+        "results" in res.data &&
+        Array.isArray(res.data.results)
+      ) {
         return res.data.results;
       }
       return [];
@@ -449,21 +571,29 @@ export const userMaterialsApi = {
     }
   },
 
-  getMyMaterial: async (materialId: string): Promise<UserMaterialDetail | null> => {
+  getMyMaterial: async (
+    materialId: string,
+  ): Promise<UserMaterialDetail | null> => {
     const token = authStorage.getAccessToken();
     if (!token) return null;
     try {
-      const res = await axios.get<UserMaterialDetail>(`${BACKEND_ROOT_URL}/api/my/materials/${materialId}/`, {
-        headers: { Authorization: `Bearer ${token}` },
-        timeout: 10000,
-      });
+      const res = await axios.get<UserMaterialDetail>(
+        `${BACKEND_ROOT_URL}/api/my/materials/${materialId}/`,
+        {
+          headers: { Authorization: `Bearer ${token}` },
+          timeout: 10000,
+        },
+      );
       return res.data;
     } catch {
       return null;
     }
   },
 
-  completeLesson: async (materialId: string, lessonId: string): Promise<LessonCompletionResult | null> => {
+  completeLesson: async (
+    materialId: string,
+    lessonId: string,
+  ): Promise<LessonCompletionResult | null> => {
     const token = authStorage.getAccessToken();
     if (!token) return null;
     try {
@@ -473,7 +603,7 @@ export const userMaterialsApi = {
         {
           headers: { Authorization: `Bearer ${token}` },
           timeout: 10000,
-        }
+        },
       );
       return res.data;
     } catch {
@@ -484,20 +614,27 @@ export const userMaterialsApi = {
 
 // ---------------- Shadowing API ----------------
 export const shadowingApi = {
-  getVideos: async (params?: { level?: string; search?: string }): Promise<ShadowingVideo[]> => {
+  getVideos: async (params?: {
+    level?: string;
+    search?: string;
+  }): Promise<ShadowingVideo[]> => {
     const token = authStorage.getAccessToken();
     const config: any = { timeout: 10000, params: {} };
     if (token) config.headers = { Authorization: `Bearer ${token}` };
-    if (params?.level && params.level !== 'ALL') config.params.level = params.level;
+    if (params?.level && params.level !== "ALL")
+      config.params.level = params.level;
     if (params?.search) config.params.search = params.search;
 
     try {
-      const res = await axios.get<ShadowingVideo[] | { results: ShadowingVideo[] }>(
-        `${BACKEND_ROOT_URL}/api/shadowing/videos/`,
-        config
-      );
+      const res = await axios.get<
+        ShadowingVideo[] | { results: ShadowingVideo[] }
+      >(`${BACKEND_ROOT_URL}/api/shadowing/videos/`, config);
       if (Array.isArray(res.data)) return res.data;
-      if (res.data && 'results' in res.data && Array.isArray(res.data.results)) {
+      if (
+        res.data &&
+        "results" in res.data &&
+        Array.isArray(res.data.results)
+      ) {
         return res.data.results;
       }
       return [];
@@ -511,7 +648,10 @@ export const shadowingApi = {
     const config: any = { timeout: 10000 };
     if (token) config.headers = { Authorization: `Bearer ${token}` };
     try {
-      const res = await axios.get<ShadowingVideo>(`${BACKEND_ROOT_URL}/api/shadowing/videos/${id}/`, config);
+      const res = await axios.get<ShadowingVideo>(
+        `${BACKEND_ROOT_URL}/api/shadowing/videos/${id}/`,
+        config,
+      );
       return res.data;
     } catch {
       return null;
@@ -525,7 +665,7 @@ export const shadowingApi = {
     try {
       const res = await axios.get<ShadowingSegment[]>(
         `${BACKEND_ROOT_URL}/api/shadowing/videos/${videoId}/segments/`,
-        config
+        config,
       );
       return Array.isArray(res.data) ? res.data : [];
     } catch {
@@ -533,14 +673,114 @@ export const shadowingApi = {
     }
   },
 
-  enroll: async (videoId: string): Promise<{ enrolled: boolean; video_id: string; status: string } | null> => {
+  enroll: async (
+    videoId: string,
+  ): Promise<{
+    enrolled: boolean;
+    video_id: string;
+    status: string;
+  } | null> => {
     const token = authStorage.getAccessToken();
     if (!token) return null;
     try {
       const res = await axios.post(
         `${BACKEND_ROOT_URL}/api/shadowing/videos/${videoId}/enroll/`,
         {},
-        { headers: { Authorization: `Bearer ${token}` }, timeout: 10000 }
+        { headers: { Authorization: `Bearer ${token}` }, timeout: 10000 },
+      );
+      return res.data;
+    } catch {
+      return null;
+    }
+  },
+
+  getVideosPaginated: async (
+    params?: AdminVideoQueryParams,
+  ): Promise<PaginatedResponse<ShadowingVideo>> => {
+    const token = authStorage.getAccessToken();
+    const config: any = { timeout: 15000, params: {} };
+    if (token) config.headers = { Authorization: `Bearer ${token}` };
+    if (params?.page) config.params.page = params.page;
+    if (params?.page_size) config.params.page_size = params.page_size;
+    if (params?.status && params.status !== "ALL")
+      config.params.status = params.status;
+    if (params?.level && params.level !== "ALL")
+      config.params.level = params.level;
+    if (params?.search) config.params.search = params.search;
+    if (params?.ordering) config.params.ordering = params.ordering;
+
+    const res = await axios.get<PaginatedResponse<ShadowingVideo>>(
+      `${BACKEND_ROOT_URL}/api/shadowing/videos/`,
+      config,
+    );
+    if (res.data && "results" in res.data) {
+      return res.data;
+    }
+    const arrayData = Array.isArray(res.data) ? res.data : [];
+    return {
+      count: arrayData.length,
+      next: null,
+      previous: null,
+      results: arrayData,
+    };
+  },
+
+  uploadVideo: async (
+    formData: FormData,
+  ): Promise<ShadowingVideoCreateResult> => {
+    const token = authStorage.getAccessToken();
+    const headers: Record<string, string> = {};
+    if (token) headers.Authorization = `Bearer ${token}`;
+
+    const res = await axios.post<ShadowingVideoCreateResult>(
+      `${BACKEND_ROOT_URL}/api/shadowing/videos/`,
+      formData,
+      {
+        headers,
+        timeout: 180000,
+      },
+    );
+    return res.data;
+  },
+
+  getVideoProcessing: async (
+    id: string,
+  ): Promise<ProcessingJobStatus | null> => {
+    const token = authStorage.getAccessToken();
+    const config: any = { timeout: 10000 };
+    if (token) config.headers = { Authorization: `Bearer ${token}` };
+    try {
+      const res = await axios.get<ProcessingJobStatus>(
+        `${BACKEND_ROOT_URL}/api/shadowing/videos/${id}/processing/`,
+        config,
+      );
+      return res.data;
+    } catch {
+      return null;
+    }
+  },
+
+  deleteVideo: async (id: string): Promise<void> => {
+    const token = authStorage.getAccessToken();
+    const headers: Record<string, string> = {};
+    if (token) headers.Authorization = `Bearer ${token}`;
+    await axios.delete(`${BACKEND_ROOT_URL}/api/shadowing/videos/${id}/`, {
+      headers,
+      timeout: 10000,
+    });
+  },
+};
+
+// ---------------- Jobs API ----------------
+export const jobsApi = {
+  getJob: async (jobId: string): Promise<ProcessingJobStatus | null> => {
+    const token = authStorage.getAccessToken();
+    const config: any = { timeout: 10000 };
+    if (token) config.headers = { Authorization: `Bearer ${token}` };
+    try {
+      const res = await axios.get<ProcessingJobStatus>(
+        `${BACKEND_ROOT_URL}/api/jobs/${jobId}/`,
+        config,
       );
       return res.data;
     } catch {
@@ -554,15 +794,18 @@ export const userShadowingApi = {
     const token = authStorage.getAccessToken();
     if (!token) return [];
     try {
-      const res = await axios.get<UserShadowingVideo[] | { results: UserShadowingVideo[] }>(
-        `${BACKEND_ROOT_URL}/api/my/shadowing/`,
-        {
-          headers: { Authorization: `Bearer ${token}` },
-          timeout: 10000,
-        }
-      );
+      const res = await axios.get<
+        UserShadowingVideo[] | { results: UserShadowingVideo[] }
+      >(`${BACKEND_ROOT_URL}/api/my/shadowing/`, {
+        headers: { Authorization: `Bearer ${token}` },
+        timeout: 10000,
+      });
       if (Array.isArray(res.data)) return res.data;
-      if (res.data && 'results' in res.data && Array.isArray(res.data.results)) {
+      if (
+        res.data &&
+        "results" in res.data &&
+        Array.isArray(res.data.results)
+      ) {
         return res.data.results;
       }
       return [];
@@ -571,21 +814,29 @@ export const userShadowingApi = {
     }
   },
 
-  getMyShadowingVideo: async (videoId: string): Promise<UserShadowingDetail | null> => {
+  getMyShadowingVideo: async (
+    videoId: string,
+  ): Promise<UserShadowingDetail | null> => {
     const token = authStorage.getAccessToken();
     if (!token) return null;
     try {
-      const res = await axios.get<UserShadowingDetail>(`${BACKEND_ROOT_URL}/api/my/shadowing/${videoId}/`, {
-        headers: { Authorization: `Bearer ${token}` },
-        timeout: 10000,
-      });
+      const res = await axios.get<UserShadowingDetail>(
+        `${BACKEND_ROOT_URL}/api/my/shadowing/${videoId}/`,
+        {
+          headers: { Authorization: `Bearer ${token}` },
+          timeout: 10000,
+        },
+      );
       return res.data;
     } catch {
       return null;
     }
   },
 
-  completeSegment: async (videoId: string, segmentId: string): Promise<SegmentCompletionResult | null> => {
+  completeSegment: async (
+    videoId: string,
+    segmentId: string,
+  ): Promise<SegmentCompletionResult | null> => {
     const token = authStorage.getAccessToken();
     if (!token) return null;
     try {
@@ -595,7 +846,7 @@ export const userShadowingApi = {
         {
           headers: { Authorization: `Bearer ${token}` },
           timeout: 10000,
-        }
+        },
       );
       return res.data;
     } catch {
@@ -607,7 +858,6 @@ export const userShadowingApi = {
 // Fallback Memory Store
 let vocabulariesStore: Vocabulary[] = [];
 let grammarsStore: Grammar[] = [];
-let sourcesStore: Source[] = [];
 let isLiveBackendConnected = false;
 
 // Helper to format response into PaginatedResponse structure
@@ -615,9 +865,14 @@ function formatPaginatedResponse<T>(
   data: any,
   fallbackList: T[],
   page = 1,
-  pageSize = 10
+  pageSize = 10,
 ): PaginatedResponse<T> {
-  if (data && typeof data === 'object' && 'results' in data && Array.isArray(data.results)) {
+  if (
+    data &&
+    typeof data === "object" &&
+    "results" in data &&
+    Array.isArray(data.results)
+  ) {
     return {
       count: data.count !== undefined ? data.count : data.results.length,
       next: data.next || null,
@@ -656,13 +911,16 @@ let lastConnectionStatus = false;
 
 export const contentApi = {
   // Check Connection Status
-  getBackendConnectionStatus: async (): Promise<{ isConnected: boolean; url: string }> => {
+  getBackendConnectionStatus: async (): Promise<{
+    isConnected: boolean;
+    url: string;
+  }> => {
     const now = Date.now();
     if (now - lastConnectionCheckTime < 30000 && lastConnectionCheckTime > 0) {
       return { isConnected: lastConnectionStatus, url: API_BASE_URL };
     }
     try {
-      await apiClient.get('/sources/');
+      await apiClient.get("/auth/me/");
       isLiveBackendConnected = true;
       lastConnectionStatus = true;
       lastConnectionCheckTime = now;
@@ -675,97 +933,39 @@ export const contentApi = {
     }
   },
 
-  // ---------------- Sources API ----------------
-  getSources: async (params?: SourceQueryParams): Promise<PaginatedResponse<Source>> => {
-    const page = params?.page || 1;
-    const pageSize = params?.page_size || 10;
-    const cleanParams: Record<string, any> = {};
-    if (params?.page) cleanParams.page = params.page;
-    if (params?.page_size) cleanParams.page_size = params.page_size;
-    if (params?.search) cleanParams.search = params.search;
-
-    try {
-      const res = await apiClient.get('/sources/', { params: cleanParams });
-      isLiveBackendConnected = true;
-      if (Array.isArray(res.data)) {
-        sourcesStore = res.data;
-      } else if (res.data?.results) {
-        sourcesStore = res.data.results;
-      }
-      return formatPaginatedResponse<Source>(res.data, sourcesStore, page, pageSize);
-    } catch (err) {
-      isLiveBackendConnected = false;
-      let filtered = [...sourcesStore];
-      if (params?.search) {
-        const q = params.search.toLowerCase();
-        filtered = filtered.filter(
-          (s) => s.name.toLowerCase().includes(q) || s.description.toLowerCase().includes(q)
-        );
-      }
-      return formatPaginatedResponse<Source>(null, filtered, page, pageSize);
-    }
-  },
-
-  createSource: async (data: Omit<Source, 'id' | 'created_at'>): Promise<Source> => {
-    try {
-      const res = await apiClient.post<Source>('/sources/', data);
-      sourcesStore.unshift(res.data);
-      return res.data;
-    } catch (err) {
-      const newSource: Source = {
-        ...data,
-        id: `src-${Date.now()}`,
-        created_at: new Date().toISOString(),
-      };
-      sourcesStore.unshift(newSource);
-      return newSource;
-    }
-  },
-
-  updateSource: async (id: string, data: Partial<Source>): Promise<Source> => {
-    try {
-      const res = await apiClient.patch<Source>(`/sources/${id}/`, data);
-      const idx = sourcesStore.findIndex((s) => s.id === id);
-      if (idx !== -1) sourcesStore[idx] = res.data;
-      return res.data;
-    } catch (err) {
-      const index = sourcesStore.findIndex((s) => s.id === id);
-      if (index === -1) throw new Error('Source not found');
-      sourcesStore[index] = { ...sourcesStore[index], ...data };
-      return sourcesStore[index];
-    }
-  },
-
-  deleteSource: async (id: string): Promise<void> => {
-    try {
-      await apiClient.delete(`/sources/${id}/`);
-    } catch (err) {
-      console.warn('Backend delete failed, using local store');
-    }
-    sourcesStore = sourcesStore.filter((s) => s.id !== id);
-  },
-
   // ---------------- Vocabularies API ----------------
-  getVocabularies: async (params?: VocabularyQueryParams): Promise<PaginatedResponse<Vocabulary>> => {
+  getVocabularies: async (
+    params?: VocabularyQueryParams,
+  ): Promise<PaginatedResponse<Vocabulary>> => {
     const page = params?.page || 1;
     const pageSize = params?.page_size || 10;
     const cleanParams: Record<string, any> = {};
     if (params?.page) cleanParams.page = params.page;
     if (params?.page_size) cleanParams.page_size = params.page_size;
     if (params?.search) cleanParams.search = params.search;
-    if (params?.level && params.level !== 'ALL') cleanParams.level = params.level;
-    if (params?.word_type && params.word_type !== 'ALL') cleanParams.word_type = params.word_type;
-    if (params?.status && params.status !== 'ALL') cleanParams.status = params.status;
+    if (params?.level && params.level !== "ALL")
+      cleanParams.level = params.level;
+    if (params?.word_type && params.word_type !== "ALL")
+      cleanParams.word_type = params.word_type;
+    if (params?.status && params.status !== "ALL")
+      cleanParams.status = params.status;
 
     try {
-      const res = await apiClient.get('/vocabularies/', { params: cleanParams });
+      const res = await apiClient.get("/content/vocabularies/", {
+        params: cleanParams,
+      });
       isLiveBackendConnected = true;
       if (Array.isArray(res.data)) {
         vocabulariesStore = res.data;
       } else if (res.data?.results) {
         vocabulariesStore = res.data.results;
       }
-      return formatPaginatedResponse<Vocabulary>(res.data, vocabulariesStore, page, pageSize);
+      return formatPaginatedResponse<Vocabulary>(
+        res.data,
+        vocabulariesStore,
+        page,
+        pageSize,
+      );
     } catch (err) {
       isLiveBackendConnected = false;
       let filtered = [...vocabulariesStore];
@@ -775,26 +975,33 @@ export const contentApi = {
           (v) =>
             v.kanji.toLowerCase().includes(q) ||
             v.hiragana.toLowerCase().includes(q) ||
-            v.meaning.toLowerCase().includes(q)
+            v.meaning.toLowerCase().includes(q),
         );
       }
-      if (params?.level && params.level !== 'ALL') {
+      if (params?.level && params.level !== "ALL") {
         filtered = filtered.filter((v) => v.level === params.level);
       }
-      if (params?.word_type && params.word_type !== 'ALL') {
+      if (params?.word_type && params.word_type !== "ALL") {
         filtered = filtered.filter((v) => v.word_type === params.word_type);
       }
-      if (params?.status && params.status !== 'ALL') {
+      if (params?.status && params.status !== "ALL") {
         filtered = filtered.filter((v) => v.status === params.status);
       }
-      return formatPaginatedResponse<Vocabulary>(null, filtered, page, pageSize);
+      return formatPaginatedResponse<Vocabulary>(
+        null,
+        filtered,
+        page,
+        pageSize,
+      );
     }
   },
 
   // Fetch full details of single Vocabulary including forms, synonyms, sources (GET /api/content/vocabularies/{id}/)
   getVocabularyById: async (id: string): Promise<Vocabulary> => {
     try {
-      const res = await apiClient.get<Vocabulary>(`/vocabularies/${id}/`);
+      const res = await apiClient.get<Vocabulary>(
+        `/content/vocabularies/${id}/`,
+      );
       return res.data;
     } catch (err) {
       const found = vocabulariesStore.find((v) => v.id === id);
@@ -804,21 +1011,24 @@ export const contentApi = {
   },
 
   createVocabulary: async (
-    data: Omit<Vocabulary, 'id' | 'version' | 'created_at' | 'updated_at'>
+    data: Omit<Vocabulary, "id" | "version" | "created_at" | "updated_at">,
   ): Promise<Vocabulary> => {
     if (
-      !data.word_type.startsWith('verb') &&
-      data.word_type !== 'verb_1' &&
-      data.word_type !== 'verb_2' &&
-      data.word_type !== 'verb_3' &&
+      !data.word_type.startsWith("verb") &&
+      data.word_type !== "verb_1" &&
+      data.word_type !== "verb_2" &&
+      data.word_type !== "verb_3" &&
       data.forms &&
       data.forms.length > 0
     ) {
-      throw new Error('Chỉ từ loại Động từ mới được tạo verb forms.');
+      throw new Error("Chỉ từ loại Động từ mới được tạo verb forms.");
     }
 
     try {
-      const res = await apiClient.post<Vocabulary>('/vocabularies/', data);
+      const res = await apiClient.post<Vocabulary>(
+        "/content/vocabularies/",
+        data,
+      );
       vocabulariesStore.unshift(res.data);
       return res.data;
     } catch (err: any) {
@@ -834,21 +1044,27 @@ export const contentApi = {
     }
   },
 
-  updateVocabulary: async (id: string, data: Partial<Vocabulary>): Promise<Vocabulary> => {
+  updateVocabulary: async (
+    id: string,
+    data: Partial<Vocabulary>,
+  ): Promise<Vocabulary> => {
     try {
-      const res = await apiClient.patch<Vocabulary>(`/vocabularies/${id}/`, data);
+      const res = await apiClient.patch<Vocabulary>(
+        `/content/vocabularies/${id}/`,
+        data,
+      );
       const idx = vocabulariesStore.findIndex((v) => v.id === id);
       if (idx !== -1) vocabulariesStore[idx] = res.data;
       return res.data;
     } catch (err) {
       const index = vocabulariesStore.findIndex((v) => v.id === id);
-      if (index === -1) throw new Error('Vocabulary not found');
+      if (index === -1) throw new Error("Vocabulary not found");
 
       const current = vocabulariesStore[index];
       const newWordType = data.word_type || current.word_type;
 
       let forms = data.forms !== undefined ? data.forms : current.forms;
-      if (!newWordType.startsWith('verb')) {
+      if (!newWordType.startsWith("verb")) {
         forms = [];
       }
 
@@ -867,46 +1083,56 @@ export const contentApi = {
 
   deleteVocabulary: async (id: string): Promise<void> => {
     try {
-      await apiClient.delete(`/vocabularies/${id}/`);
+      await apiClient.delete(`/content/vocabularies/${id}/`);
     } catch (err) {
-      console.warn('Backend delete failed, using local store');
+      console.warn("Backend delete failed, using local store");
     }
     vocabulariesStore = vocabulariesStore.filter((v) => v.id !== id);
   },
 
   // ---------------- Grammars API ----------------
-  getGrammars: async (params?: GrammarQueryParams): Promise<PaginatedResponse<Grammar>> => {
+  getGrammars: async (
+    params?: GrammarQueryParams,
+  ): Promise<PaginatedResponse<Grammar>> => {
     const page = params?.page || 1;
     const pageSize = params?.page_size || 10;
     const cleanParams: Record<string, any> = {};
     if (params?.page) cleanParams.page = params.page;
     if (params?.page_size) cleanParams.page_size = params.page_size;
     if (params?.search) cleanParams.search = params.search;
-    if (params?.level && params.level !== 'ALL') cleanParams.level = params.level;
-    if (params?.status && params.status !== 'ALL') cleanParams.status = params.status;
+
+    if (params?.status && params.status !== "ALL")
+      cleanParams.status = params.status;
 
     try {
-      const res = await apiClient.get('/grammars/', { params: cleanParams });
+      const res = await apiClient.get("/content/grammars/", {
+        params: cleanParams,
+      });
       isLiveBackendConnected = true;
       if (Array.isArray(res.data)) {
         grammarsStore = res.data;
       } else if (res.data?.results) {
         grammarsStore = res.data.results;
       }
-      return formatPaginatedResponse<Grammar>(res.data, grammarsStore, page, pageSize);
-    } catch (err) {
+      return formatPaginatedResponse<Grammar>(
+        res.data,
+        grammarsStore,
+        page,
+        pageSize,
+      );
+    } catch (err: any) {
       isLiveBackendConnected = false;
       let filtered = [...grammarsStore];
       if (params?.search) {
         const q = params.search.toLowerCase();
         filtered = filtered.filter(
-          (g) => g.pattern.toLowerCase().includes(q) || g.meaning.toLowerCase().includes(q)
+          (g) =>
+            g.pattern.toLowerCase().includes(q) ||
+            g.meaning.toLowerCase().includes(q),
         );
       }
-      if (params?.level && params.level !== 'ALL') {
-        filtered = filtered.filter((g) => g.level === params.level);
-      }
-      if (params?.status && params.status !== 'ALL') {
+
+      if (params?.status && params.status !== "ALL") {
         filtered = filtered.filter((g) => g.status === params.status);
       }
       return formatPaginatedResponse<Grammar>(null, filtered, page, pageSize);
@@ -915,7 +1141,7 @@ export const contentApi = {
 
   getGrammarById: async (id: string): Promise<Grammar> => {
     try {
-      const res = await apiClient.get<Grammar>(`/grammars/${id}/`);
+      const res = await apiClient.get<Grammar>(`/content/grammars/${id}/`);
       return res.data;
     } catch (err) {
       const found = grammarsStore.find((g) => g.id === id);
@@ -924,65 +1150,68 @@ export const contentApi = {
     }
   },
 
-  createGrammar: async (
-    data: Omit<Grammar, 'id' | 'version' | 'created_at' | 'updated_at'>
-  ): Promise<Grammar> => {
+  createGrammar: async (data: GrammarPayload): Promise<Grammar> => {
     try {
-      const res = await apiClient.post<Grammar>('/grammars/', data);
+      const res = await apiClient.post<Grammar>("/content/grammars/", data);
       grammarsStore.unshift(res.data);
       return res.data;
-    } catch (err) {
-      const newGrammar: Grammar = {
-        ...data,
-        id: `gra-${Date.now()}`,
-        version: 1,
-        created_at: new Date().toISOString(),
-        updated_at: new Date().toISOString(),
-      };
-      grammarsStore.unshift(newGrammar);
-      return newGrammar;
+    } catch (err: any) {
+      const data = err.response?.data;
+      const msg =
+        typeof data === "string"
+          ? data
+          : data
+            ? JSON.stringify(data)
+            : err.message;
+      throw new Error(msg);
     }
   },
 
-  updateGrammar: async (id: string, data: Partial<Grammar>): Promise<Grammar> => {
+  updateGrammar: async (
+    id: string,
+    data: Partial<GrammarPayload>,
+  ): Promise<Grammar> => {
     try {
-      const res = await apiClient.patch<Grammar>(`/grammars/${id}/`, data);
+      const res = await apiClient.patch<Grammar>(
+        `/content/grammars/${id}/`,
+        data,
+      );
       const idx = grammarsStore.findIndex((g) => g.id === id);
       if (idx !== -1) grammarsStore[idx] = res.data;
       return res.data;
-    } catch (err) {
-      const index = grammarsStore.findIndex((g) => g.id === id);
-      if (index === -1) throw new Error('Grammar not found');
-
-      const current = grammarsStore[index];
-      const updated: Grammar = {
-        ...current,
-        ...data,
-        version: current.version + 1,
-        updated_at: new Date().toISOString(),
-      };
-
-      grammarsStore[index] = updated;
-      return updated;
+    } catch (err: any) {
+      const data = err.response?.data;
+      const msg =
+        typeof data === "string"
+          ? data
+          : data
+            ? JSON.stringify(data)
+            : err.message;
+      throw new Error(msg);
     }
   },
 
   deleteGrammar: async (id: string): Promise<void> => {
     try {
-      await apiClient.delete(`/grammars/${id}/`);
-    } catch (err) {
-      console.warn('Backend delete failed, using local store');
-    }
-    grammarsStore = grammarsStore.filter((g) => g.id !== id);
-  },
+      await apiClient.delete(`/content/grammars/${id}/`);
+    } catch (err: any) {
+      const data = err.response?.data;
+      const msg =
+        typeof data === "string"
+          ? data
+          : data
+            ? JSON.stringify(data)
+            : err.message;
+      throw new Error(msg);
+    }},
 
   // ---------------- Review Queue Helper ----------------
   updateItemStatus: async (
-    type: 'vocabulary' | 'grammar',
+    type: "vocabulary" | "grammar",
     id: string,
-    status: ContentStatus
+    status: ContentStatus,
   ): Promise<void> => {
-    if (type === 'vocabulary') {
+    if (type === "vocabulary") {
       await contentApi.updateVocabulary(id, { status });
     } else {
       await contentApi.updateGrammar(id, { status });
@@ -992,21 +1221,27 @@ export const contentApi = {
   // ---------------- File Import API ----------------
   importVocabularies: async (file: File): Promise<ImportResult> => {
     const formData = new FormData();
-    formData.append('file', file);
+    formData.append("file", file);
     try {
-      const res = await apiClient.post<ImportResult>('/vocabularies/import_file/', formData, {
-        headers: {
-          'Content-Type': 'multipart/form-data',
+      const res = await apiClient.post<ImportResult>(
+        "/content/vocabularies/import_file/",
+        formData,
+        {
+          headers: {
+            "Content-Type": "multipart/form-data",
+          },
+          timeout: 120000,
         },
-        timeout: 120000,
-      });
+      );
       return res.data;
     } catch (err: any) {
       if (err.response?.data) {
-        if (typeof err.response.data === 'string') {
+        if (typeof err.response.data === "string") {
           throw new Error(err.response.data);
         }
-        throw new Error(err.response.data.error || JSON.stringify(err.response.data));
+        throw new Error(
+          err.response.data.error || JSON.stringify(err.response.data),
+        );
       }
       throw err;
     }
@@ -1014,24 +1249,29 @@ export const contentApi = {
 
   importGrammars: async (file: File): Promise<ImportResult> => {
     const formData = new FormData();
-    formData.append('file', file);
+    formData.append("file", file);
     try {
-      const res = await apiClient.post<ImportResult>('/grammars/import_file/', formData, {
-        headers: {
-          'Content-Type': 'multipart/form-data',
+      const res = await apiClient.post<ImportResult>(
+        "/content/grammars/import_file/",
+        formData,
+        {
+          headers: {
+            "Content-Type": "multipart/form-data",
+          },
+          timeout: 120000,
         },
-        timeout: 120000,
-      });
+      );
       return res.data;
     } catch (err: any) {
       if (err.response?.data) {
-        if (typeof err.response.data === 'string') {
+        if (typeof err.response.data === "string") {
           throw new Error(err.response.data);
         }
-        throw new Error(err.response.data.error || JSON.stringify(err.response.data));
+        throw new Error(
+          err.response.data.error || JSON.stringify(err.response.data),
+        );
       }
       throw err;
     }
   },
 };
-

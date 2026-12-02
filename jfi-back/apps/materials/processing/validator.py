@@ -60,36 +60,60 @@ class ExtractionValidator:
                 raise ExtractionValidationError(f"Section at index {idx} 'data' must be a dictionary.")
 
             # Vocabulary candidates
-            vocab_candidates = section.get("vocabulary_candidates")
-            if vocab_candidates is not None:
-                if not isinstance(vocab_candidates, list):
+            raw_vocab = section.get("vocabulary_candidates")
+            clean_vocab = []
+            if raw_vocab is not None:
+                if not isinstance(raw_vocab, list):
                     raise ExtractionValidationError(f"Section at index {idx} 'vocabulary_candidates' must be a list.")
-                for c_idx, cand in enumerate(vocab_candidates):
+                for c_idx, cand in enumerate(raw_vocab):
+                    # Coerce string candidates from LLM to dictionary
+                    if isinstance(cand, str):
+                        s = cand.strip()
+                        cand = {"surface": s, "reading": "", "meaning": ""}
                     if not isinstance(cand, dict):
                         raise ExtractionValidationError(
                             f"Section {idx} vocabulary candidate {c_idx} must be a dictionary."
                         )
-                    surface = cand.get("surface")
+                    surface = cand.get("surface") or cand.get("word") or cand.get("kanji") or cand.get("term")
                     if not surface or not isinstance(surface, str) or not surface.strip():
                         raise ExtractionValidationError(
                             f"Section {idx} vocabulary candidate {c_idx} must have non-empty string 'surface'."
                         )
+                    clean_vocab.append({
+                        "surface": surface.strip(),
+                        "reading": str(cand.get("reading") or cand.get("furigana") or cand.get("hiragana") or "").strip(),
+                        "meaning": str(cand.get("meaning") or cand.get("mean") or cand.get("definition") or "").strip(),
+                    })
+            section["vocabulary_candidates"] = clean_vocab
 
             # Grammar candidates
-            grammar_candidates = section.get("grammar_candidates")
-            if grammar_candidates is not None:
-                if not isinstance(grammar_candidates, list):
+            raw_grammar = section.get("grammar_candidates")
+            clean_grammar = []
+            if raw_grammar is not None:
+                if not isinstance(raw_grammar, list):
                     raise ExtractionValidationError(f"Section at index {idx} 'grammar_candidates' must be a list.")
-                for g_idx, g_cand in enumerate(grammar_candidates):
+                for g_idx, g_cand in enumerate(raw_grammar):
+                    # Coerce string candidates from LLM to dictionary
+                    if isinstance(g_cand, str):
+                        s = g_cand.strip()
+                        g_cand = {"pattern": s, "meaning": "", "structure": "", "example": "", "example_meaning": ""}
                     if not isinstance(g_cand, dict):
                         raise ExtractionValidationError(
                             f"Section {idx} grammar candidate {g_idx} must be a dictionary."
                         )
-                    pattern = g_cand.get("pattern")
+                    pattern = g_cand.get("pattern") or g_cand.get("grammar") or g_cand.get("rule")
                     if not pattern or not isinstance(pattern, str) or not pattern.strip():
                         raise ExtractionValidationError(
                             f"Section {idx} grammar candidate {g_idx} must have non-empty string 'pattern'."
                         )
+                    clean_grammar.append({
+                        "pattern": pattern.strip(),
+                        "meaning": str(g_cand.get("meaning") or g_cand.get("mean") or "").strip(),
+                        "structure": str(g_cand.get("structure") or "").strip(),
+                        "example": str(g_cand.get("example") or g_cand.get("sentence") or "").strip(),
+                        "example_meaning": str(g_cand.get("example_meaning") or "").strip(),
+                    })
+            section["grammar_candidates"] = clean_grammar
 
             validated_sections.append(section)
 

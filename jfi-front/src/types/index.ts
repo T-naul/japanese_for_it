@@ -118,20 +118,64 @@ export interface Vocabulary {
   updated_at: string;
 }
 
+// Kiểu đọc: dữ liệu từ API
+export interface GrammarExample {
+  id: number;                      
+  japanese: string;
+  japanese_with_furigana?: string;
+  vietnamese: string;
+  order: number;
+}
+export interface TagCategory {
+  id: number;                      
+  name: string;
+  slug: string;
+  description?: string;
+  is_single_select: boolean;
+}
+
+export interface Tag {
+  id: number;                      
+  name: string;
+  slug: string;
+  category: TagCategory;
+  description?: string;
+}
+
+// Kiểu ghi: dữ liệu gửi lên
+export type GrammarExamplePayload = Omit<GrammarExample, 'id'>;
+export type TagCategoryPayload = Omit<TagCategory, 'id'>;
+export type TagPayload = Omit<Tag, 'id'> & { category: number };
+
 export interface Grammar {
   id: string;
   pattern: string;
+  pattern_with_furigana?: string;
   meaning: string;
-  level: JLPTLevel;
+  structure: string;
   explanation: string;
-  example: string;
-  sources?: string[];
+  examples: GrammarExample[];
+  tags?: Tag[];
   status: ContentStatus;
   version: number;
   created_at: string;
   updated_at: string;
 }
 
+
+
+export interface GrammarPayload {
+  pattern: string;
+  pattern_with_furigana?: string;
+  meaning: string;
+  structure: string;
+  explanation: string;
+  status: ContentStatus;
+  tags?: TagPayload[];
+  examples: GrammarExamplePayload[];  
+  version?: number;
+  updated_at?: string;
+}
 export interface ImportError {
   row: number;
   kanji?: string;
@@ -221,7 +265,49 @@ export interface TodayStudyState {
 }
 
 // ---------------- Learning Materials Types ----------------
-export type MaterialStatusType = 'uploaded' | 'processing' | 'ready' | 'failed';
+export type JobStatusType = 'PENDING' | 'RUNNING' | 'COMPLETED' | 'FAILED' | 'CANCELLED' | 'pending' | 'running' | 'completed' | 'failed' | 'cancelled';
+
+export interface ProcessingJobStatus {
+  job_id: string;
+  status: JobStatusType;
+  progress: number | null;
+  current_step: string;
+  error_message?: string | null;
+  created_at: string;
+  started_at?: string | null;
+  completed_at?: string | null;
+}
+
+export type MaterialStatusType = 'upload' | 'uploaded' | 'processing' | 'ready' | 'failed';
+
+export interface MaterialCreateResult {
+  material: LearningMaterial;
+  job: ProcessingJobStatus;
+}
+
+export interface ShadowingVideoCreateResult {
+  video: ShadowingVideo;
+  job: ProcessingJobStatus | null;
+}
+
+export interface AdminMaterialQueryParams {
+  page?: number;
+  page_size?: number;
+  status?: string;
+  level?: string;
+  material_type?: string;
+  search?: string;
+  ordering?: string;
+}
+
+export interface AdminVideoQueryParams {
+  page?: number;
+  page_size?: number;
+  status?: string;
+  level?: string;
+  search?: string;
+  ordering?: string;
+}
 
 export interface LearningMaterial {
   id: string;
@@ -250,6 +336,7 @@ export interface MaterialLesson {
   content?: string;
   metadata?: Record<string, unknown>;
   sections_count?: number;
+  sections?: MaterialSection[];
 }
 
 export type SectionType =
@@ -265,6 +352,38 @@ export type SectionType =
   | 'image'
   | string;
 
+export interface ExtractedVocabularyCandidate {
+  surface: string;
+  reading?: string;
+  meaning?: string;
+}
+
+export interface ExtractedGrammarCandidate {
+  pattern: string;
+  meaning?: string;
+  structure?: string;
+  example?: string;
+  example_meaning?: string;
+}
+
+export interface InteractiveExercise {
+  id: number | string;
+  part_title?: string;
+  type?: 'fill_blank' | 'multiple_choice' | string;
+  question: string;
+  options?: string[];
+  correct_answer?: string;
+  hint?: string;
+  explanation?: string;
+}
+
+export interface MaterialSectionData {
+  vocabulary_candidates?: ExtractedVocabularyCandidate[];
+  grammar_candidates?: ExtractedGrammarCandidate[];
+  exercises?: InteractiveExercise[];
+  [key: string]: unknown;
+}
+
 export interface MaterialSection {
   id: string;
   title: string;
@@ -273,7 +392,7 @@ export interface MaterialSection {
   page_start?: number;
   page_end?: number;
   content: string;
-  data?: Record<string, unknown>;
+  data?: MaterialSectionData;
   vocabulary?: {
     id: string;
     kanji: string;
@@ -323,7 +442,23 @@ export interface LessonCompletionResult {
 }
 
 // ---------------- Shadowing Types ----------------
-export type ShadowingVideoStatusType = 'uploaded' | 'processing' | 'ready' | 'failed';
+export type ShadowingVideoStatusType = 'upload' | 'uploaded' | 'processing' | 'ready' | 'failed';
+
+export interface ShadowingSegmentWord {
+  surface: string;
+  reading?: string;
+  romaji?: string;
+  meaning?: string;
+}
+
+export interface ShadowingSegmentMetadata {
+  confidence?: number;
+  furigana?: string;
+  romaji?: string;
+  translation?: string;
+  words?: ShadowingSegmentWord[];
+  [key: string]: unknown;
+}
 
 export interface ShadowingSegment {
   id: string;
@@ -333,7 +468,7 @@ export interface ShadowingSegment {
   text: string;
   reading?: string;
   speaker?: string;
-  metadata?: Record<string, unknown>;
+  metadata?: ShadowingSegmentMetadata;
 }
 
 export interface ShadowingVideo {
@@ -364,7 +499,9 @@ export interface UserShadowingSegment {
   end_seconds: number;
   is_completed: boolean;
   completed_at?: string | null;
+  metadata?: ShadowingSegmentMetadata;
 }
+
 
 export interface UserShadowingVideo {
   id: string;

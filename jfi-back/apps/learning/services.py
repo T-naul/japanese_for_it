@@ -5,7 +5,8 @@ from datetime import timedelta
 from django.db import transaction
 from django.utils import timezone
 
-from apps.content.models import Grammar, Vocabulary
+from apps.content.models.vocabulary import Vocabulary
+from apps.content.models.grammar import Grammar
 from apps.users.models import UserGrammar, UserVocabulary
 
 from .models import (

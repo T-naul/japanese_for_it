@@ -16,7 +16,7 @@ class ProcessingJobService:
     @staticmethod
     @transaction.atomic
     def mark_processing(job, current_step="", progress=None):
-        if job.status in [JobStatus.COMPLETED, JobStatus.FAILED, JobStatus.CANCELLED]:
+        if job.status in [JobStatus.COMPLETED, JobStatus.CANCELLED]:
             raise ValueError(f"Cannot transition job from {job.status} to {JobStatus.PROCESSING}")
 
         if progress is not None and (progress < 0 or progress > 100):

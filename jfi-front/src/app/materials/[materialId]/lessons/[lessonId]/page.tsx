@@ -38,11 +38,14 @@ export default function LessonReaderPage({ params }: PageProps) {
 
       if (lessonRes.status === 'fulfilled' && lessonRes.value) {
         setLesson(lessonRes.value);
+        if (Array.isArray(lessonRes.value.sections) && lessonRes.value.sections.length > 0) {
+          setSections(lessonRes.value.sections);
+        }
       } else {
         setErrorMessage('Không tìm thấy thông tin bài học.');
       }
 
-      if (sectionsRes.status === 'fulfilled') {
+      if (sectionsRes.status === 'fulfilled' && Array.isArray(sectionsRes.value) && sectionsRes.value.length > 0) {
         setSections(sectionsRes.value);
       }
 

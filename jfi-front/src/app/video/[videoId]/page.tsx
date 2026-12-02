@@ -13,7 +13,6 @@ import {
   UserShadowingDetail,
 } from '@/types';
 import { Badge } from '@/components/ui/badge';
-import { Progress } from '@/components/ui/progress';
 import { Button } from '@/components/ui/button';
 import { Skeleton } from '@/components/ui/skeleton';
 import {
@@ -21,6 +20,8 @@ import {
   RotateCcw,
   CheckCircle2,
   Loader2,
+  Sparkles,
+  Keyboard,
 } from 'lucide-react';
 
 interface PageProps {
@@ -148,23 +149,58 @@ export default function VideoPracticePage({ params }: PageProps) {
 
   return (
     <UserAppShell>
-      <div className="space-y-6 max-w-4xl mx-auto">
-        {/* Navigation Bar */}
-        <div className="flex items-center justify-between gap-4">
-          <Link
-            href="/video"
-            className="inline-flex items-center gap-1.5 text-xs font-semibold text-stone-500 hover:text-stone-900 transition-colors"
-          >
-            <ArrowLeft className="w-4 h-4" />
-            <span>Quay lại kho video</span>
-          </Link>
+      <div className="space-y-4 max-w-7xl mx-auto px-1 sm:px-3">
+        {/* Navigation & Header Bar */}
+        <div className="flex flex-wrap items-center justify-between gap-3 pb-1 border-b border-stone-200/80">
+          <div className="flex items-center gap-3">
+            <Link
+              href="/video"
+              className="inline-flex items-center gap-1.5 text-xs font-semibold text-stone-500 hover:text-stone-900 transition-colors"
+            >
+              <ArrowLeft className="w-4 h-4" />
+              <span>Quay lại kho video</span>
+            </Link>
+
+            {video?.level && (
+              <Badge variant="outline" className="font-semibold text-xs border-stone-200 bg-stone-50 text-stone-700">
+                JLPT {video.level}
+              </Badge>
+            )}
+
+            {isAllCompleted ? (
+              <Badge variant="success" className="gap-1 text-xs">
+                <CheckCircle2 className="w-3.5 h-3.5" />
+                <span>Đã hoàn thành</span>
+              </Badge>
+            ) : (
+              <Badge variant="subtle" className="text-xs text-indigo-700 bg-indigo-50 border-indigo-200">
+                Đang luyện tập
+              </Badge>
+            )}
+          </div>
+
+          {/* Overall Progress Counter */}
+          {totalSegments > 0 && (
+            <div className="flex items-center gap-3 text-xs">
+              <span className="text-stone-500">
+                Tiến độ: <strong className="text-stone-900 font-bold">{completedSegments}</strong> / {totalSegments} câu
+              </span>
+              <div className="font-mono font-bold text-indigo-600 bg-indigo-50 px-2 py-0.5 rounded border border-indigo-100">
+                {progressPct}%
+              </div>
+            </div>
+          )}
         </div>
 
         {isLoading ? (
-          <div className="space-y-6">
-            <Skeleton className="h-64 w-full rounded-2xl" />
-            <Skeleton className="h-28 w-full rounded-2xl" />
-            <Skeleton className="h-44 w-full rounded-2xl" />
+          <div className="grid grid-cols-1 lg:grid-cols-12 gap-5">
+            <div className="lg:col-span-7 xl:col-span-8 space-y-4">
+              <Skeleton className="h-72 w-full rounded-2xl" />
+              <Skeleton className="h-32 w-full rounded-2xl" />
+            </div>
+            <div className="lg:col-span-5 xl:col-span-4">
+              <Skeleton className="h-[520px] w-full rounded-2xl" />
+            </div>
           </div>
         ) : errorMessage || !video ? (
           <div className="p-8 text-center bg-white rounded-2xl border border-stone-200 space-y-3">
@@ -175,121 +211,95 @@ export default function VideoPracticePage({ params }: PageProps) {
             </Button>
           </div>
         ) : (
-          <div className="space-y-6">
-            {/* Header info */}
-            <div className="flex flex-wrap items-center justify-between gap-3">
-              <div>
-                <div className="flex items-center gap-2 mb-1">
-                  {video.level && (
-                    <Badge variant="outline" className="font-semibold text-xs border-stone-200 bg-stone-50 text-stone-700">
-                      JLPT {video.level}
-                    </Badge>
-                  )}
-                  {isAllCompleted ? (
-                    <Badge variant="success" className="gap-1 text-xs">
-                      <CheckCircle2 className="w-3.5 h-3.5" />
-                      <span>Đã hoàn thành</span>
-                    </Badge>
-                  ) : (
-                    <Badge variant="subtle" className="text-xs">
-                      Đang luyện tập
-                    </Badge>
-                  )}
-                </div>
-
-                <h1 className="text-xl sm:text-2xl font-extrabold text-stone-900 tracking-tight">
-                  {video.title}
-                </h1>
-              </div>
-
-              {/* Overall Progress Counter */}
-              {totalSegments > 0 && (
-                <div className="text-right">
-                  <div className="text-xs text-stone-500">
-                    Tiến độ: <strong className="text-stone-900">{completedSegments}</strong> / {totalSegments} câu
-                  </div>
-                  <div className="text-sm font-bold text-indigo-600 font-mono">
-                    {progressPct}%
-                  </div>
-                </div>
-              )}
+          <div>
+            {/* Video Title Header */}
+            <div className="mb-3">
+              <h1 className="text-lg sm:text-xl font-extrabold text-stone-900 tracking-tight">
+                {video.title}
+              </h1>
             </div>
 
-            {/* Video Player */}
-            <ShadowingVideoPlayer
-              videoUrl={video.video_url}
-              segments={segments}
-              currentSegment={currentSegment}
-              onSelectSegment={(seg) => setCurrentSegment(seg)}
-              onTimeUpdate={handleTimeUpdate}
-            />
+            {/* Main Interactive Studio Grid (2-column layout) */}
+            <div className="grid grid-cols-1 lg:grid-cols-12 gap-4 lg:gap-5 items-start">
+              {/* Left Column: Compact Video Player + Connected Subtitles + Actions (7-8 cols) */}
+              <div className="lg:col-span-7 xl:col-span-8 space-y-3">
+                {/* 1. Compact Video Player with custom bounded height */}
+                <ShadowingVideoPlayer
+                  videoUrl={video.video_url}
+                  segments={segments}
+                  currentSegment={currentSegment}
+                  onSelectSegment={(seg) => setCurrentSegment(seg)}
+                  onTimeUpdate={handleTimeUpdate}
+                />
 
-            {/* Current Sentence Display */}
-            <ShadowingSentence
-              segment={currentSegment}
-              totalSegments={totalSegments}
-              onReplay={() => {
-                if (currentSegment) setCurrentSegment({ ...currentSegment });
-              }}
-            />
+                {/* 2. Directly Attached 3-tier Interactive Subtitles (Romaji + Clickable Words + Translation) */}
+                <ShadowingSentence
+                  segment={currentSegment}
+                  totalSegments={totalSegments}
+                  onReplay={() => {
+                    if (currentSegment) setCurrentSegment({ ...currentSegment });
+                  }}
+                />
 
-            {/* Segment Completion Action */}
-            {currentSegment && (
-              <div className="p-4 rounded-xl bg-white border border-stone-200 shadow-2xs flex flex-col sm:flex-row items-center justify-between gap-3">
-                <div className="text-xs text-stone-500 text-center sm:text-left">
-                  {isCurrentCompleted
-                    ? 'Bạn đã hoàn thành luyện tập câu thoại này.'
-                    : 'Nói theo ngữ điệu video cho đến khi tự tin, sau đó bấm xác nhận hoàn thành.'}
+                {/* 3. Compact Segment Completion & Helper Action Bar */}
+                {currentSegment && (
+                  <div className="p-3 sm:p-3.5 rounded-xl bg-white border border-stone-200 shadow-2xs flex flex-col sm:flex-row items-center justify-between gap-2.5">
+                    <div className="flex items-center gap-1.5 text-xs text-stone-500">
+                      <Keyboard className="w-3.5 h-3.5 text-stone-400 shrink-0" />
+                      <span>
+                        {isCurrentCompleted
+                          ? 'Bạn đã hoàn thành câu này.'
+                          : 'Luyện nói theo video rồi bấm xác nhận bên phải.'}
+                      </span>
+                    </div>
+
+                    <Button
+                      onClick={handleCompleteSegment}
+                      disabled={isCompleting}
+                      variant={isCurrentCompleted ? 'outline' : 'default'}
+                      size="sm"
+                      className="w-full sm:w-auto font-semibold gap-1.5 shadow-xs text-xs h-8"
+                    >
+                      {isCompleting ? (
+                        <>
+                          <Loader2 className="w-3.5 h-3.5 animate-spin" />
+                          <span>Đang lưu...</span>
+                        </>
+                      ) : isCurrentCompleted ? (
+                        <>
+                          <CheckCircle2 className="w-4 h-4 text-emerald-600" />
+                          <span>Đã hoàn thành câu này</span>
+                        </>
+                      ) : (
+                        <>
+                          <CheckCircle2 className="w-4 h-4" />
+                          <span>Đánh dấu câu này đã xong</span>
+                        </>
+                      )}
+                    </Button>
+                  </div>
+                )}
+              </div>
+
+              {/* Right Column: Sticky Transcript Subtitle List (4-5 cols) */}
+              <div className="lg:col-span-5 xl:col-span-4 space-y-2">
+                <div className="flex items-center justify-between px-1">
+                  <h2 className="text-xs font-bold tracking-wider text-stone-700 uppercase">
+                    Danh sách câu thoại ({totalSegments} câu)
+                  </h2>
+                  <span className="text-[11px] text-stone-400">
+                    Bấm câu để phát ngay
+                  </span>
                 </div>
 
-                <Button
-                  onClick={handleCompleteSegment}
-                  disabled={isCompleting}
-                  variant={isCurrentCompleted ? 'outline' : 'default'}
-                  size="sm"
-                  className="w-full sm:w-auto font-semibold gap-1.5 shadow-xs"
-                >
-                  {isCompleting ? (
-                    <>
-                      <Loader2 className="w-3.5 h-3.5 animate-spin" />
-                      <span>Đang lưu...</span>
-                    </>
-                  ) : isCurrentCompleted ? (
-                    <>
-                      <CheckCircle2 className="w-4 h-4 text-emerald-600" />
-                      <span>Đã hoàn thành câu này</span>
-                    </>
-                  ) : (
-                    <>
-                      <CheckCircle2 className="w-4 h-4" />
-                      <span>Đánh dấu câu này đã xong</span>
-                    </>
-                  )}
-                </Button>
+                <ShadowingSegmentList
+                  segments={segments}
+                  currentSegment={currentSegment}
+                  userSegments={userVideo?.segments}
+                  onSelectSegment={(seg) => setCurrentSegment(seg)}
+                />
               </div>
-            )}
-
-            {/* Segment List Section */}
-            <section aria-labelledby="segment-list-heading" className="space-y-3 pt-2">
-              <div className="flex items-center justify-between">
-                <h2
-                  id="segment-list-heading"
-                  className="text-xs font-bold tracking-wider text-stone-600 uppercase"
-                >
-                  Danh sách câu thoại ({totalSegments} câu)
-                </h2>
-                <span className="text-xs text-stone-400">
-                  Nhấn vào câu bất kỳ để phát đoạn tương ứng
-                </span>
-              </div>
-
-              <ShadowingSegmentList
-                segments={segments}
-                currentSegment={currentSegment}
-                userSegments={userVideo?.segments}
-                onSelectSegment={(seg) => setCurrentSegment(seg)}
-              />
-            </section>
+            </div>
           </div>
         )}
       </div>

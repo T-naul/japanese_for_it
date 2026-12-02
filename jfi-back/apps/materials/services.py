@@ -29,26 +29,38 @@ class ConflictError(APIException):
 
 def validate_pdf_file(file_obj):
     if not file_obj:
-        raise ValidationError({"file": "A PDF file is required."})
+        logger.warning("PDF validation failed: No file object provided in request.")
+        raise ValidationError({"file": "Tệp PDF là bắt buộc (A PDF file is required)."})
 
     # Validate filename extension
     name = getattr(file_obj, "name", "") or ""
     if not name.lower().endswith(".pdf"):
-        raise ValidationError({"file": "File must have a .pdf extension."})
+        logger.warning("PDF validation failed: Filename '%s' does not end with .pdf.", name)
+        raise ValidationError({"file": f"Tệp '{name}' không có định dạng .pdf (File must have a .pdf extension)."})
 
     # Validate file size
     size = getattr(file_obj, "size", 0)
     if size <= 0:
-        raise ValidationError({"file": "File is empty."})
+        logger.warning("PDF validation failed: File '%s' is empty (size=%d bytes).", name, size)
+        raise ValidationError({"file": f"Tệp '{name}' không có nội dung hoặc rỗng (File is empty, 0 bytes)."})
 
     # Validate PDF magic header
     try:
         header = file_obj.read(1024)
         file_obj.seek(0)
         if b"%PDF" not in header:
-            raise ValidationError({"file": "Invalid PDF format: %PDF header missing."})
+            preview = header[:32] if header else b""
+            logger.warning(
+                "PDF validation failed: File '%s' missing %%PDF header signature. Header preview: %r",
+                name,
+                preview,
+            )
+            raise ValidationError({
+                "file": f"Tệp '{name}' không phải định dạng PDF hợp lệ (thiếu %%PDF header).",
+            })
     except Exception as exc:
-        raise ValidationError({"file": f"Could not read uploaded file: {exc}"})
+        logger.exception("PDF validation failed reading file '%s': %s", name, exc)
+        raise ValidationError({"file": f"Không thể đọc nội dung tệp '{name}': {exc}"})
 
 
 class MaterialService:
@@ -110,7 +122,13 @@ class MaterialService:
                 lambda: process_pdf_material.delay(str(material.id), str(job.id))
             )
 
-        logger.info("Created material_id=%s with job_id=%s", material.id, job.id)
+        logger.info(
+            "Created material_id=%s (title='%s', size=%s bytes) with job_id=%s. Celery dispatch queued.",
+            material.id,
+            material.title,
+            material.file_size,
+            job.id,
+        )
         return material, job
 
     @staticmethod

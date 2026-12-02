@@ -12,6 +12,8 @@ import {
   FileText,
   BookmarkCheck,
   FolderKanban,
+  FileUp,
+  Video,
   Menu,
   X,
   Sparkles,
@@ -44,6 +46,18 @@ const NAV_ITEMS = [
     href: '/admin/grammars',
     icon: FileText,
     badge: 'Grammar',
+  },
+  {
+    label: 'Giáo trình PDF',
+    href: '/admin/materials',
+    icon: FileUp,
+    badge: 'PDF',
+  },
+  {
+    label: 'Video Shadowing',
+    href: '/admin/videos',
+    icon: Video,
+    badge: 'Video',
   },
   {
     label: 'Nguồn Tài liệu',
@@ -102,7 +116,7 @@ export default function AdminLayout({ children }: AdminLayoutProps) {
   // Loading Screen
   if (isLoading) {
     return (
-      <div className="min-h-screen bg-slate-950 flex flex-col items-center justify-center text-slate-100 p-6 selection:bg-indigo-500 selection:text-white">
+      <div className="admin-theme min-h-screen bg-[#faf9f6] flex flex-col items-center justify-center text-stone-900 p-6 selection:bg-indigo-500 selection:text-white">
         <div className="flex flex-col items-center gap-4">
           <div className="w-14 h-14 rounded-2xl bg-gradient-to-br from-indigo-500 via-purple-500 to-pink-500 p-0.5 shadow-2xl shadow-indigo-500/30 animate-pulse">
             <div className="w-full h-full bg-slate-950 rounded-[14px] flex items-center justify-center font-extrabold text-transparent bg-clip-text bg-gradient-to-r from-indigo-400 to-violet-300 text-xl">
@@ -121,7 +135,7 @@ export default function AdminLayout({ children }: AdminLayoutProps) {
   // Unauthenticated Fallback
   if (!isAuthenticated) {
     return (
-      <div className="min-h-screen bg-slate-950 flex flex-col items-center justify-center text-slate-100 p-6">
+      <div className="admin-theme min-h-screen bg-[#faf9f6] flex flex-col items-center justify-center text-stone-900 p-6">
         <div className="p-8 rounded-3xl bg-slate-900 border border-slate-800 text-center max-w-md w-full space-y-4 shadow-2xl">
           <div className="w-12 h-12 rounded-2xl bg-amber-500/10 border border-amber-500/20 text-amber-400 flex items-center justify-center mx-auto">
             <ShieldAlert className="w-6 h-6" />
@@ -146,7 +160,7 @@ export default function AdminLayout({ children }: AdminLayoutProps) {
   // Unauthorized (Not staff) Guard
   if (user && !user.is_staff) {
     return (
-      <div className="min-h-screen bg-slate-950 flex flex-col items-center justify-center text-slate-100 p-6">
+      <div className="admin-theme min-h-screen bg-[#faf9f6] flex flex-col items-center justify-center text-stone-900 p-6">
         <div className="p-8 rounded-3xl bg-slate-900 border border-rose-500/30 text-center max-w-md w-full space-y-4 shadow-2xl">
           <div className="w-12 h-12 rounded-2xl bg-rose-500/10 border border-rose-500/20 text-rose-400 flex items-center justify-center mx-auto">
             <ShieldAlert className="w-6 h-6" />
@@ -180,7 +194,7 @@ export default function AdminLayout({ children }: AdminLayoutProps) {
   const userInitials = displayName.substring(0, 2).toUpperCase();
 
   return (
-    <div className="min-h-screen bg-slate-950 text-slate-100 flex flex-col md:flex-row font-sans selection:bg-indigo-500 selection:text-white">
+    <div className="admin-theme min-h-screen bg-[#faf9f6] text-stone-900 flex flex-col md:flex-row font-sans selection:bg-indigo-500 selection:text-white">
       {/* Mobile Top Navbar */}
       <div className="md:hidden flex items-center justify-between px-4 py-3 bg-slate-900/90 backdrop-blur-md border-b border-slate-800 sticky top-0 z-40">
         <div className="flex items-center gap-2">
@@ -382,4 +396,3 @@ export default function AdminLayout({ children }: AdminLayoutProps) {
     </div>
   );
 }
-

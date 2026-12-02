@@ -1,14 +1,14 @@
 'use client';
 
-import React, { useEffect, useState } from 'react';
+import React, { useCallback, useEffect, useState } from 'react';
 import AdminLayout from '@/components/admin/AdminLayout';
 import { contentApi } from '@/lib/api';
 import {
   Grammar,
-  Source,
-  JLPTLevel,
+  Tag,
   ContentStatus,
   STATUS_LABELS,
+  GrammarPayload,
 } from '@/types';
 import FileImportModal from '@/components/admin/FileImportModal';
 import {
@@ -18,19 +18,27 @@ import {
   Trash2,
   X,
   FileText,
-  BookmarkCheck,
   ChevronLeft,
   ChevronRight,
   Upload,
   RefreshCw,
 } from 'lucide-react';
 import { useToast } from '@/components/common/ToastContext';
-import { FuriganaText } from '@/components/common/common_fuc';
+import GrammarDetailModal from '@/components/grammar/GrammarDetailModal';
+import { useDragScroll } from '@/hooks/useDragScroll';
+
+interface ExampleForm {
+  japanese: string;
+  japanese_with_furigana?: string;
+  vietnamese: string;
+}
+
+const emptyExample = (): ExampleForm => ({ japanese: '', vietnamese: '' });
+
 
 export default function GrammarsPage() {
   const { showSuccess, showError } = useToast();
   const [grammars, setGrammars] = useState<Grammar[]>([]);
-  const [sources, setSources] = useState<Source[]>([]);
   const [loading, setLoading] = useState(true);
 
   // Pagination & Filters
@@ -41,6 +49,7 @@ export default function GrammarsPage() {
   const [search, setSearch] = useState('');
   const [levelFilter, setLevelFilter] = useState<string>('ALL');
   const [statusFilter, setStatusFilter] = useState<string>('ALL');
+  const [debouncedSearch, setDebouncedSearch] = useState('');
 
   // Modal States
   const [isModalOpen, setIsModalOpen] = useState(false);
@@ -49,22 +58,29 @@ export default function GrammarsPage() {
   const [editingItem, setEditingItem] = useState<Grammar | null>(null);
   const [viewingItem, setViewingItem] = useState<Grammar | null>(null);
 
-  // Form Fields
+  // Form fields
   const [pattern, setPattern] = useState('');
+  const [patternWithFurigana, setPatternWithFurigana] = useState('');
   const [meaning, setMeaning] = useState('');
-  const [level, setLevel] = useState<JLPTLevel>('N3');
   const [explanation, setExplanation] = useState('');
-  const [example, setExample] = useState('');
+  const [structure, setStructure] = useState('');
+  const [levelTagId, setLevelTagId] = useState('');          // id của tag level đã chọn
+  const [examples, setExamples] = useState<ExampleForm[]>([emptyExample()]);
   const [status, setStatus] = useState<ContentStatus>('upload');
-  const [selectedSources, setSelectedSources] = useState<string[]>([]);
   const [formError, setFormError] = useState<string | null>(null);
-  const [debouncedSearch, setDebouncedSearch] = useState('');
 
-  // Load static sources list ONCE on mount
+  // Danh sách tag để chọn level
+  const [allTags, setAllTags] = useState<Tag[]>([]);
+  const levelTags = allTags.filter((t) => t.category.slug === 'level');
+
+  const scrollRef = useDragScroll<HTMLDivElement>();
+
   useEffect(() => {
-    contentApi.getSources().then((sData) => {
-      setSources(sData.results || []);
-    }).catch((err) => console.error('Error loading sources:', err));
+    let ignore = false;
+    // contentApi.getTags().then((tags) => {
+    //   if (!ignore) setAllTags(tags);
+    // }).catch((err) => console.error('Error loading tags:', err));
+    return () => { ignore = true; };
   }, []);
 
   // Debounce search input to avoid redundant requests while typing
@@ -82,9 +98,8 @@ export default function GrammarsPage() {
     return () => clearTimeout(timer);
   }, [search]);
 
-  const loadData = async () => {
+  const loadData = useCallback(async () => {
     try {
-      setLoading(true);
       const gData = await contentApi.getGrammars({
         page,
         page_size: pageSize,
@@ -99,91 +114,95 @@ export default function GrammarsPage() {
     } finally {
       setLoading(false);
     }
-  };
+  }, [page, pageSize, debouncedSearch, levelFilter, statusFilter]);
 
   useEffect(() => {
+    // eslint-disable-next-line react-hooks/set-state-in-effect
     loadData();
-  }, [page, pageSize, debouncedSearch, levelFilter, statusFilter]);
+  }, [loadData]);
+  const fillForm = (g: Grammar) => {
+    setPattern(g.pattern);
+    setPatternWithFurigana(g.pattern_with_furigana || '');
+    setMeaning(g.meaning);
+    setExplanation(g.explanation || '');
+    setStructure(g.structure || '');
+    setStatus(g.status);
+    setLevelTagId("1"); //change tag id here to "1" for now, you can change it to the actual level tag id if needed
+    setExamples(
+      g.examples?.length
+        ? [...g.examples]
+          .sort((a, b) => a.order - b.order)
+          .map((e) => ({
+            japanese: e.japanese,
+            japanese_with_furigana: e.japanese_with_furigana,
+            vietnamese: e.vietnamese,
+          }))
+        : [emptyExample()]
+    );
+  };
 
   const openCreateModal = () => {
     setEditingItem(null);
     setPattern('');
     setMeaning('');
-    setLevel('N3');
     setExplanation('');
-    setExample('');
+    setStructure('');
     setStatus('upload');
-    setSelectedSources([]);
-    setFormError(null);
+    setLevelTagId('N3');
+    setExamples([emptyExample()]);
     setIsModalOpen(true);
+    setFormError(null);
   };
 
   const openEditModal = async (item: Grammar) => {
     setEditingItem(item);
     setFormError(null);
-
     try {
-      const detail = await contentApi.getGrammarById(item.id);
-      setPattern(detail.pattern);
-      setMeaning(detail.meaning);
-      setLevel(detail.level);
-      setExplanation(detail.explanation || '');
-      setExample(detail.example || '');
-      setStatus(detail.status);
-      setSelectedSources(detail.sources || []);
-    } catch (err) {
-      setPattern(item.pattern);
-      setMeaning(item.meaning);
-      setLevel(item.level);
-      setExplanation(item.explanation || '');
-      setExample(item.example || '');
-      setStatus(item.status);
-      setSelectedSources(item.sources || []);
+      fillForm(await contentApi.getGrammarById(item.id));
+    } catch {
+      fillForm(item);
     }
-
     setIsModalOpen(true);
   };
 
-  const handleViewDetail = async (item: Grammar) => {
-    try {
-      const detail = await contentApi.getGrammarById(item.id);
-      setViewingItem(detail);
-    } catch (err) {
-      setViewingItem(item);
-    }
-  };
   const handleSave = async (e: React.FormEvent) => {
     e.preventDefault();
     setFormError(null);
-
-    if (!pattern || !meaning) {
+    if (!pattern.trim() || !meaning.trim()) {
       setFormError('Vui lòng nhập Mẫu ngữ pháp và Ý nghĩa.');
       return;
     }
 
+    // // Giữ nguyên các tag không phải level (vd Source), chỉ thay tag level
+    // const keptTagIds = (editingItem?.tags ?? [])
+    //   .filter((t) => t.category.slug !== 'level')
+    //   .map((t) => t.id);
+
+    const payload : GrammarPayload = {
+      pattern,
+      pattern_with_furigana: patternWithFurigana,
+      meaning,
+      structure,
+      explanation,
+      status,
+      // tags: [...keptTagIds, ...(levelTagId ? [levelTagId] : [])],
+      examples: examples
+        .filter((ex) => ex.japanese.trim())
+        .map((ex, i) => ({
+          japanese: ex.japanese,
+          japanese_with_furigana: ex.japanese_with_furigana ?? '',
+          vietnamese: ex.vietnamese,
+          order: i + 1,
+        })),
+    };
+
     try {
       setIsSubmitting(true);
       if (editingItem) {
-        await contentApi.updateGrammar(editingItem.id, {
-          pattern,
-          meaning,
-          level,
-          explanation,
-          example,
-          status,
-          sources: selectedSources,
-        });
+        await contentApi.updateGrammar(editingItem.id, payload);
         showSuccess('Cập nhật ngữ pháp thành công!');
       } else {
-        await contentApi.createGrammar({
-          pattern,
-          meaning,
-          level,
-          explanation,
-          example,
-          status,
-          sources: selectedSources,
-        });
+        await contentApi.createGrammar(payload);
         showSuccess('Thêm ngữ pháp thành công!');
       }
       setIsModalOpen(false);
@@ -208,6 +227,16 @@ export default function GrammarsPage() {
       }
     }
   };
+
+  const handleViewDetail = async (item: Grammar) => {
+    try {
+      const detail = await contentApi.getGrammarById(item.id);
+      setViewingItem(detail);
+    } catch (err) {
+      setViewingItem(item);
+    }
+  };
+
 
   // Pagination Math
   const totalPages = Math.ceil(totalItems / pageSize) || 1;
@@ -297,13 +326,13 @@ export default function GrammarsPage() {
         </div>
 
         {/* Table */}
-        <div className="rounded-2xl bg-slate-900/80 border border-slate-800 overflow-hidden shadow-xl">
+        <div ref={scrollRef} className="rounded-2xl bg-slate-900/80 border border-slate-800 overflow-hidden shadow-xl">
           <div className="overflow-x-auto">
             <table className="w-full text-left text-sm text-slate-300">
               <thead className="bg-slate-950/80 text-xs uppercase font-semibold text-slate-400 border-b border-slate-800">
                 <tr>
                   <th className="px-6 py-4 whitespace-nowrap">Mẫu Ngữ Pháp</th>
-                  <th className="px-6 py-4 whitespace-nowrap">Ý Nghĩa & Ví Dụ IT</th>
+                  <th className="px-6 py-4 whitespace-nowrap">Ý Nghĩa</th>
                   <th className="px-6 py-4 whitespace-nowrap">Trình Độ</th>
                   <th className="px-6 py-4 whitespace-nowrap">Trạng Thái</th>
                   <th className="px-6 py-4 text-right whitespace-nowrap">Thao Tác</th>
@@ -323,61 +352,68 @@ export default function GrammarsPage() {
                     </td>
                   </tr>
                 ) : (
-                  grammars.map((item) => (
-                    <tr key={item.id} className="hover:bg-slate-800/40 transition">
-                      <td
-                        className="px-6 py-4 whitespace-nowrap cursor-pointer hover:text-violet-400"
-                        onClick={() => handleViewDetail(item)}
-                      >
-                        <div className="font-extrabold text-white text-base text-violet-300">
-                          {item.pattern}
-                        </div>
-                      </td>
-
-                      <td className="px-6 py-4 max-w-md">
-                        <div className="font-semibold text-slate-200">{item.meaning}</div>
-                        {item.example && (
-                          <p className="text-xs text-slate-400 italic mt-1 truncate">
-                            Ex: {item.example}
-                          </p>
-                        )}
-                      </td>
-
-                      <td className="px-6 py-4 whitespace-nowrap">
-                        <span className="inline-flex items-center text-xs font-bold px-2.5 py-1 rounded-md bg-violet-500/10 text-violet-400 border border-violet-500/20 whitespace-nowrap">
-                          {item.level}
-                        </span>
-                      </td>
-
-                      <td className="px-6 py-4 whitespace-nowrap">
-                        <span
-                          className={`inline-flex items-center text-xs font-semibold px-2.5 py-1 rounded-full border whitespace-nowrap ${STATUS_LABELS[item.status]?.color || 'bg-slate-800 text-slate-300'
-                            }`}
+                  grammars.map((item) => {
+                    const levelTag = item.tags?.find((t) => t.category.slug === "level");
+                    return (
+                      <tr key={item.id} className="hover:bg-slate-800/40 transition">
+                        <td
+                          className="px-6 py-4 whitespace-nowrap cursor-pointer hover:text-violet-400"
+                          onClick={() => handleViewDetail(item)}
                         >
-                          {STATUS_LABELS[item.status]?.label || item.status}
-                        </span>
-                      </td>
+                          <div className="font-extrabold text-white text-base text-violet-300">
+                            {item.pattern}
+                          </div>
+                        </td>
 
-                      <td className="px-6 py-4 text-right whitespace-nowrap">
-                        <div className="flex items-center justify-end gap-2">
-                          <button
-                            onClick={() => openEditModal(item)}
-                            className="p-2 rounded-lg bg-slate-800 text-slate-300 hover:text-violet-400 hover:bg-slate-700 transition"
-                            title="Chỉnh sửa"
+                        <td className="px-6 py-4 max-w-md">
+                          <div className="font-semibold text-slate-200">{item.meaning}</div>
+                          {item.examples.length > 0 && (
+                            <p className="text-xs text-slate-400 italic mt-1 truncate">
+                              Ex: {item.examples[0].japanese}
+                            </p>
+                          )}
+                        </td>
+
+                        <td className="px-6 py-4 whitespace-nowrap">
+                          {levelTag ? (
+                            <span className="inline-flex items-center text-xs font-bold px-2.5 py-1 rounded-md bg-violet-500/10 text-violet-400 border border-violet-500/20 whitespace-nowrap">
+                              {levelTag.name}
+                            </span>
+                          ) : (
+                            <span className="text-slate-500">-</span>
+                          )}
+                        </td>
+
+                        <td className="px-6 py-4 whitespace-nowrap">
+                          <span
+                            className={`inline-flex items-center text-xs font-semibold px-2.5 py-1 rounded-full border whitespace-nowrap ${STATUS_LABELS[item.status]?.color || 'bg-slate-800 text-slate-300'
+                              }`}
                           >
-                            <Edit2 className="w-4 h-4" />
-                          </button>
-                          <button
-                            onClick={() => handleDelete(item.id)}
-                            className="p-2 rounded-lg bg-slate-800 text-slate-300 hover:text-rose-400 hover:bg-slate-700 transition"
-                            title="Xóa"
-                          >
-                            <Trash2 className="w-4 h-4" />
-                          </button>
-                        </div>
-                      </td>
-                    </tr>
-                  ))
+                            {STATUS_LABELS[item.status]?.label || item.status}
+                          </span>
+                        </td>
+
+                        <td className="px-6 py-4 text-right whitespace-nowrap">
+                          <div className="flex items-center justify-end gap-2">
+                            <button
+                              onClick={() => openEditModal(item)}
+                              className="p-2 rounded-lg bg-slate-800 text-slate-300 hover:text-violet-400 hover:bg-slate-700 transition"
+                              title="Chỉnh sửa"
+                            >
+                              <Edit2 className="w-4 h-4" />
+                            </button>
+                            <button
+                              onClick={() => handleDelete(item.id)}
+                              className="p-2 rounded-lg bg-slate-800 text-slate-300 hover:text-rose-400 hover:bg-slate-700 transition"
+                              title="Xóa"
+                            >
+                              <Trash2 className="w-4 h-4" />
+                            </button>
+                          </div>
+                        </td>
+                      </tr>
+                    )
+                  })
                 )}
               </tbody>
             </table>
@@ -437,7 +473,7 @@ export default function GrammarsPage() {
 
         {/* Modal Create/Edit */}
         {isModalOpen && (
-          <div className="fixed inset-0 z-50 flex items-center justify-center p-4 bg-slate-950/80 backdrop-blur-sm overflow-y-auto scrollbar-hide">
+          <div className="fixed inset-0 z-50 flex items-center justify-center p-4 bg-stone-900/40 backdrop-blur-sm overflow-y-auto scrollbar-hide">
             <div className="relative w-full max-w-xl bg-slate-900 border border-slate-800 rounded-2xl p-6 shadow-2xl space-y-6">
               <div className="flex items-center justify-between border-b border-slate-800 pb-4">
                 <h3 className="text-lg font-bold text-white">
@@ -472,6 +508,16 @@ export default function GrammarsPage() {
                     className="w-full px-3 py-2 rounded-xl bg-slate-950 border border-slate-800 text-slate-100 text-sm focus:outline-none focus:border-violet-500"
                   />
                 </div>
+                <div>
+                  <label className="block text-xs font-semibold text-slate-400 mb-1">Cấu trúc</label>
+                  <input
+                    type="text"
+                    placeholder="VD: Vる／Vない"
+                    value={structure}
+                    onChange={(e) => setStructure(e.target.value)}
+                    className="w-full px-3 py-2 rounded-xl bg-slate-950 border border-slate-800 text-slate-100 text-sm focus:outline-none focus:border-violet-500"
+                  />
+                </div>
 
                 <div>
                   <label className="block text-xs font-semibold text-slate-400 mb-1">
@@ -486,24 +532,18 @@ export default function GrammarsPage() {
                     className="w-full px-3 py-2 rounded-xl bg-slate-950 border border-slate-800 text-slate-100 text-sm focus:outline-none focus:border-violet-500"
                   />
                 </div>
+                <div>
+                  <label className="block text-xs font-semibold text-slate-400 mb-1">Giải thích</label>
+                  <textarea
+                    rows={3}
+                    value={explanation}
+                    onChange={(e) => setExplanation(e.target.value)}
+                    className="w-full px-3 py-2 rounded-xl bg-slate-950 border border-slate-800 text-slate-100 text-sm focus:outline-none focus:border-violet-500"
+                  />
+                </div>
 
                 <div className="grid grid-cols-2 gap-4">
-                  <div>
-                    <label className="block text-xs font-semibold text-slate-400 mb-1">
-                      Trình độ JLPT
-                    </label>
-                    <select
-                      value={level}
-                      onChange={(e) => setLevel(e.target.value as JLPTLevel)}
-                      className="w-full px-3 py-2 rounded-xl bg-slate-950 border border-slate-800 text-slate-100 text-sm focus:outline-none focus:border-violet-500"
-                    >
-                      <option value="N5">N5</option>
-                      <option value="N4">N4</option>
-                      <option value="N3">N3</option>
-                      <option value="N2">N2</option>
-                      <option value="N1">N1</option>
-                    </select>
-                  </div>
+
 
                   <div>
                     <label className="block text-xs font-semibold text-slate-400 mb-1">
@@ -522,19 +562,58 @@ export default function GrammarsPage() {
                 </div>
 
                 <div>
-                  <label className="block text-xs font-semibold text-slate-400 mb-1">
-                    Ví dụ
-                  </label>
-                  <textarea
-                    rows={2}
-                    placeholder="VD: 設計書に沿ってコードを作成してください。"
-                    value={example}
-                    onChange={(e) => setExample(e.target.value)}
-                    className="w-full px-3 py-2 rounded-xl bg-slate-950 border border-slate-800 text-slate-100 text-sm focus:outline-none focus:border-violet-500"
-                  />
-                </div>
+                  <div className="flex items-center justify-between mb-1">
+                    <label className="block text-xs font-semibold text-slate-400">
+                      Ví dụ ({examples.length})
+                    </label>
+                    <button
+                      type="button"
+                      onClick={() => setExamples((prev) => [...prev, emptyExample()])}
+                      className="flex items-center gap-1 text-xs text-violet-400 hover:text-violet-300"
+                    >
+                      <Plus className="w-3.5 h-3.5" /> Thêm ví dụ
+                    </button>
+                  </div>
 
-                {/* Sources Checkboxes */}
+                  <div className="space-y-3 max-h-64 overflow-y-auto pr-1">
+                    {examples.map((ex, i) => (
+                      <div key={i} className="p-3 rounded-xl bg-slate-950 border border-slate-800 space-y-2">
+                        <div className="flex items-center justify-between text-xs text-slate-500">
+                          <span>Ví dụ {i + 1}</span>
+                          {examples.length > 1 && (
+                            <button
+                              type="button"
+                              onClick={() => setExamples((prev) => prev.filter((_, idx) => idx !== i))}
+                              className="text-rose-400 hover:text-rose-300"
+                              title="Xóa ví dụ"
+                            >
+                              <Trash2 className="w-3.5 h-3.5" />
+                            </button>
+                          )}
+                        </div>
+                        <textarea
+                          rows={2}
+                          placeholder="Câu tiếng Nhật"
+                          value={ex.japanese}
+                          onChange={(e) =>
+                            setExamples((prev) => prev.map((x, idx) => (idx === i ? { ...x, japanese: e.target.value } : x)))
+                          }
+                          className="w-full px-3 py-2 rounded-lg bg-slate-900 border border-slate-800 text-slate-100 text-sm focus:outline-none focus:border-violet-500"
+                        />
+                        <input
+                          type="text"
+                          placeholder="Nghĩa tiếng Việt"
+                          value={ex.vietnamese}
+                          onChange={(e) =>
+                            setExamples((prev) => prev.map((x, idx) => (idx === i ? { ...x, vietnamese: e.target.value } : x)))
+                          }
+                          className="w-full px-3 py-2 rounded-lg bg-slate-900 border border-slate-800 text-slate-100 text-sm focus:outline-none focus:border-violet-500"
+                        />
+                      </div>
+                    ))}
+                  </div>
+                </div>
+                  {/* Sources Checkboxes 
                 <div>
                   <label className="block text-xs font-semibold text-slate-400 mb-1">
                     Nguồn Tài Liệu
@@ -561,149 +640,33 @@ export default function GrammarsPage() {
                       );
                     })}
                   </div>
-                </div>
+                </div>*/}
 
-                <div className="flex items-center justify-end gap-3 pt-4 border-t border-slate-800">
-                  <button
-                    type="button"
-                    disabled={isSubmitting}
-                    onClick={() => setIsModalOpen(false)}
-                    className="px-4 py-2 rounded-xl bg-slate-800 text-slate-300 text-sm font-medium hover:bg-slate-700 disabled:opacity-40 disabled:cursor-not-allowed"
-                  >
-                    Hủy
-                  </button>
-                  <button
-                    type="submit"
-                    disabled={isSubmitting}
-                    className="px-5 py-2 rounded-xl bg-violet-600 hover:bg-violet-500 text-white text-sm font-semibold shadow-lg shadow-violet-600/30 disabled:opacity-50 disabled:cursor-not-allowed flex items-center gap-2"
-                  >
-                    {isSubmitting && <RefreshCw className="w-4 h-4 animate-spin" />}
-                    {isSubmitting ? 'Đang Lưu...' : 'Lưu Ngữ Pháp'}
-                  </button>
-                </div>
+                  <div className="flex items-center justify-end gap-3 pt-4 border-t border-slate-800">
+                    <button
+                      type="button"
+                      disabled={isSubmitting}
+                      onClick={() => setIsModalOpen(false)}
+                      className="px-4 py-2 rounded-xl bg-slate-800 text-slate-300 text-sm font-medium hover:bg-slate-700 disabled:opacity-40 disabled:cursor-not-allowed"
+                    >
+                      Hủy
+                    </button>
+                    <button
+                      type="submit"
+                      disabled={isSubmitting}
+                      className="px-5 py-2 rounded-xl bg-violet-600 hover:bg-violet-500 text-white text-sm font-semibold shadow-lg shadow-violet-600/30 disabled:opacity-50 disabled:cursor-not-allowed flex items-center gap-2"
+                    >
+                      {isSubmitting && <RefreshCw className="w-4 h-4 animate-spin" />}
+                      {isSubmitting ? 'Đang Lưu...' : 'Lưu Ngữ Pháp'}
+                    </button>
+                  </div>
               </form>
             </div>
           </div>
         )}
 
         {/* Quick Detail View Drawer/Modal */}
-        {viewingItem && (
-          <div className="fixed inset-0 z-50 flex justify-center p-4 bg-slate-950/80 backdrop-blur-sm overflow-y-auto scrollbar-hide [align-items:safe_center]">
-            <div className="relative w-full max-w-lg bg-slate-900 border border-slate-800 rounded-2xl p-6 shadow-2xl space-y-5">
-              <div className="flex items-start justify-between border-b border-slate-800 pb-4">
-                <div className="flex items-center gap-3">
-                  <div className="w-12 h-12 rounded-xl bg-violet-600/20 text-violet-400 border border-violet-500/30 flex items-center justify-center font-extrabold text-2xl">
-                    <FileText className="w-6 h-6 text-violet-400" />
-                  </div>
-                  <div>
-                    <h3 className="text-xl font-bold text-white text-violet-300">
-                      {viewingItem.pattern}
-                    </h3>
-                    <div className="flex items-center gap-2 text-xs mt-1">
-                      <span className="font-bold text-violet-400 px-2 py-0.5 rounded bg-violet-500/10 border border-violet-500/20">
-                        {viewingItem.level}
-                      </span>
-                      <span
-                        className={`font-semibold px-2 py-0.5 rounded-full border ${STATUS_LABELS[viewingItem.status]?.color || 'bg-slate-800 text-slate-300'
-                          }`}
-                      >
-                        {STATUS_LABELS[viewingItem.status]?.label || viewingItem.status}
-                      </span>
-                      <span className="text-slate-400 font-mono">
-                        v{viewingItem.version}
-                      </span>
-                    </div>
-                  </div>
-                </div>
-                <button
-                  onClick={() => setViewingItem(null)}
-                  className="p-1 rounded-lg text-slate-400 hover:text-white hover:bg-slate-800"
-                >
-                  <X className="w-5 h-5" />
-                </button>
-              </div>
-
-              <div className="space-y-4 text-sm">
-                <div>
-                  <span className="text-xs font-semibold text-slate-400 uppercase tracking-wider">
-                    Ý nghĩa:
-                  </span>
-                  <ul className="mt-1 space-y-1">
-                    {viewingItem.meaning.split('\n').filter(Boolean).map((line, i) => (
-                      <li key={i} className="text-slate-200 font-medium flex gap-2">
-                        <span className="text-violet-400">•</span>
-                        <span>{line}</span>
-                      </li>
-                    ))}
-                  </ul>
-                </div>
-
-                {viewingItem.explanation && (
-                  <div className="p-3.5 rounded-xl bg-slate-950 border border-slate-800 space-y-1">
-                    <span className="text-xs font-bold text-violet-400">
-                      Giải thích & Phân tích cấu trúc:
-                    </span>
-                    <p className="text-xs text-slate-300 whitespace-pre-wrap leading-relaxed">
-                      {viewingItem.explanation.replaceAll('=', '\n')}
-                    </p>
-                  </div>
-                )}
-
-                {viewingItem.example && (
-                  <div className="p-3.5 rounded-xl bg-slate-950 border border-slate-800 space-y-1">
-                    <span className="text-xs font-bold text-slate-400">
-                      Ví dụ:
-                    </span>
-                    {viewingItem.example && (() => {
-                      const [jp, vi] = viewingItem.example.split('||').map((s) => s.trim());
-                      return (
-                        <div className="p-3 rounded-xl bg-slate-950 border border-slate-800">
-                          <span className="text-xs font-semibold text-slate-400">Ví dụ</span>
-                          <p className="text-base text-slate-100 font-semibold mt-1 leading-relaxed">
-                            <FuriganaText text={jp} />
-                          </p>
-                          {vi && (
-                            <p className="text-xs text-slate-300 italic mt-1">{vi}</p>
-                          )}
-                        </div>
-                      );
-                    })()}
-                  </div>
-                )}
-
-                {viewingItem.sources && viewingItem.sources.length > 0 && (
-                  <div>
-                    <span className="text-xs font-semibold text-slate-400">
-                      Nguồn tài liệu:
-                    </span>
-                    <div className="flex flex-wrap gap-2 mt-1.5">
-                      {viewingItem.sources.map((srcId) => {
-                        const found = sources.find((s) => s.id === srcId);
-                        return (
-                          <span
-                            key={srcId}
-                            className="px-2.5 py-1 rounded-lg bg-slate-950 border border-slate-800 text-xs text-slate-300"
-                          >
-                            {found ? found.name : srcId}
-                          </span>
-                        );
-                      })}
-                    </div>
-                  </div>
-                )}
-              </div>
-
-              <div className="pt-3 border-t border-slate-800 flex justify-end">
-                <button
-                  onClick={() => setViewingItem(null)}
-                  className="px-4 py-1.5 rounded-xl bg-slate-800 text-slate-300 text-xs font-medium hover:bg-slate-700 transition"
-                >
-                  Đóng
-                </button>
-              </div>
-            </div>
-          </div>
-        )}
+        <GrammarDetailModal item={viewingItem} onClose={() => setViewingItem(null)} />
 
         {/* File Import Modal */}
         <FileImportModal
@@ -733,4 +696,3 @@ export default function GrammarsPage() {
     </AdminLayout>
   );
 }
-

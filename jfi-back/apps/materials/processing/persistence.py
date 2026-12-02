@@ -84,4 +84,8 @@ class MaterialPersistenceService:
                     },
                 )
 
+            # Remove any stale sections not present in current extracted sections
+            new_orders = [s["order"] for s in sections_data]
+            lesson.sections.exclude(order__in=new_orders).delete()
+
         return lesson

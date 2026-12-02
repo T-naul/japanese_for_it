@@ -6,17 +6,20 @@ from rest_framework.parsers import MultiPartParser, FormParser
 from rest_framework.response import Response
 from django_filters.rest_framework import DjangoFilterBackend
 
-from .models import Grammar, Source, Vocabulary
+from .models.grammar import Grammar
+from .models.vocabulary import  Vocabulary
 from .pagination import StandardResultsSetPagination
 from .serializers import (
     FileImportSerializer,
     GrammarSerializer,
-    SourceSerializer,
     VocabularyDetailSerializer,
     VocabularyListSerializer,
 )
-from .services import GrammarService, VocabularyService
+from .services.vocabulary import  VocabularyService
+from .services.grammar import GrammarService
 
+import logging
+logger = logging.getLogger(__name__)
 
 class VocabularyViewSet(viewsets.ModelViewSet):
     queryset = Vocabulary.objects.all().prefetch_related(
@@ -35,8 +38,6 @@ class VocabularyViewSet(viewsets.ModelViewSet):
         filters.SearchFilter,
     ]
     filterset_fields = [
-        "level",
-        "word_type",
         "status",
     ]
     search_fields = [
@@ -62,10 +63,9 @@ class VocabularyViewSet(viewsets.ModelViewSet):
         serializer = FileImportSerializer(data=request.data)
         serializer.is_valid(raise_exception=True)
         file_obj = serializer.validated_data["file"]
-
         try:
             result = VocabularyService.import_from_file(file_obj)
-            return Response(result, status=status.HTTP_200_OK)
+            return Response("result", status=status.HTTP_200_OK)
         except Exception as e:
             return Response(
                 {"error": str(e)},
@@ -75,7 +75,7 @@ class VocabularyViewSet(viewsets.ModelViewSet):
 
 class GrammarViewSet(viewsets.ModelViewSet):
     queryset = Grammar.objects.all().prefetch_related(
-        "sources",
+        "examples",
     )
     serializer_class = GrammarSerializer
     pagination_class = StandardResultsSetPagination
@@ -88,7 +88,7 @@ class GrammarViewSet(viewsets.ModelViewSet):
         filters.SearchFilter,
     ]
     filterset_fields = [
-        "level",
+        "tags",
         "status",
     ]
     search_fields = [
@@ -117,21 +117,3 @@ class GrammarViewSet(viewsets.ModelViewSet):
             )
 
 
-class SourceViewSet(viewsets.ModelViewSet):
-    queryset = Source.objects.all()
-    serializer_class = SourceSerializer
-    pagination_class = StandardResultsSetPagination
-
-    permission_classes = [
-        IsAdminUser,
-    ]
-    filter_backends = [
-        DjangoFilterBackend,
-        filters.SearchFilter,
-    ]
-    search_fields = [
-        "name",
-    ]
-    filterset_fields = [
-        "name",
-    ]

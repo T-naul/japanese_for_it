@@ -1,6 +1,7 @@
 from dataclasses import dataclass
 import uuid
-from apps.content.models import Grammar, Vocabulary
+from apps.content.models.grammar import Grammar
+from apps.content.models.vocabulary import Vocabulary
 
 
 @dataclass

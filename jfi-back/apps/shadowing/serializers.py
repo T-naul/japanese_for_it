@@ -185,6 +185,7 @@ class UserShadowingSegmentSerializer(serializers.ModelSerializer):
     end_seconds = serializers.FloatField(source="segment.end_time", read_only=True)
     is_completed = serializers.BooleanField(source="completed", read_only=True)
     completed_at = serializers.DateTimeField(read_only=True)
+    metadata = serializers.JSONField(source="segment.metadata", read_only=True)
 
     class Meta:
         model = UserShadowingSegment
@@ -200,7 +201,9 @@ class UserShadowingSegmentSerializer(serializers.ModelSerializer):
             "end_seconds",
             "is_completed",
             "completed_at",
+            "metadata",
         ]
+
 
 
 class UserShadowingListSerializer(serializers.ModelSerializer):

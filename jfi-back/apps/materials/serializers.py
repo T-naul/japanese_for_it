@@ -1,6 +1,7 @@
 from rest_framework import serializers
 
-from apps.content.models import Grammar, Vocabulary
+from apps.content.models.grammar import Grammar
+from apps.content.models.vocabulary import Vocabulary
 from apps.jobs.models import ProcessingJob
 from apps.materials.models import (
     LearningMaterial,
@@ -144,39 +145,16 @@ class MaterialLessonListSerializer(serializers.ModelSerializer):
         ]
 
 
-class MaterialLessonDetailSerializer(serializers.ModelSerializer):
-    is_completed = serializers.BooleanField(read_only=True, default=False)
-    sections_count = serializers.SerializerMethodField()
-
-    class Meta:
-        model = MaterialLesson
-        fields = [
-            "id",
-            "title",
-            "lesson_number",
-            "description",
-            "page_start",
-            "page_end",
-            "content",
-            "metadata",
-            "is_completed",
-            "sections_count",
-        ]
-
-    def get_sections_count(self, obj):
-        return obj.sections.count()
-
-
 class VocabularySummarySerializer(serializers.ModelSerializer):
     class Meta:
         model = Vocabulary
-        fields = ["id", "kanji", "hiragana", "meaning", "level"]
+        fields = ["id", "word", "reading", "short_mean"]
 
 
 class GrammarSummarySerializer(serializers.ModelSerializer):
     class Meta:
         model = Grammar
-        fields = ["id", "pattern", "meaning", "level"]
+        fields = ["id", "pattern", "meaning"]
 
 
 class MaterialSectionSerializer(serializers.ModelSerializer):
@@ -197,6 +175,31 @@ class MaterialSectionSerializer(serializers.ModelSerializer):
             "vocabulary",
             "grammar",
         ]
+
+
+class MaterialLessonDetailSerializer(serializers.ModelSerializer):
+    is_completed = serializers.BooleanField(read_only=True, default=False)
+    sections_count = serializers.SerializerMethodField()
+    sections = MaterialSectionSerializer(many=True, read_only=True)
+
+    class Meta:
+        model = MaterialLesson
+        fields = [
+            "id",
+            "title",
+            "lesson_number",
+            "description",
+            "page_start",
+            "page_end",
+            "content",
+            "metadata",
+            "is_completed",
+            "sections_count",
+            "sections",
+        ]
+
+    def get_sections_count(self, obj):
+        return obj.sections.count()
 
 
 class UserMaterialLessonSerializer(serializers.ModelSerializer):

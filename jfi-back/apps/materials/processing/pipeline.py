@@ -1,13 +1,14 @@
 import logging
 import os
+from django.conf import settings
 from apps.jobs.models import JobStatus, ProcessingJob
 from apps.jobs.services import ProcessingJobService
 from apps.materials.models import LearningMaterial, MaterialStatus
 from .chunker import DocumentChunker
 from .exceptions import PDFProcessingError
-from .extractor import DummyContentExtractor
+from .extractor import AIGeminiContentExtractor, DummyContentExtractor
 from .matcher import ContentMatcher
-from .ocr import NullOCRProvider, apply_ocr_if_needed
+from .ocr import NullOCRProvider, TesseractOCRProvider, apply_ocr_if_needed
 from .pdf_parser import PDFParser
 from .persistence import MaterialPersistenceService
 from .validator import ExtractionValidator
@@ -28,16 +29,17 @@ class PDFProcessingPipeline:
         job_service=None,
     ):
         self.parser = parser or PDFParser()
-        self.ocr_provider = ocr_provider or NullOCRProvider()
+        ocr_enabled = getattr(settings, "OCR_ENABLED", True)
+        self.ocr_provider = ocr_provider or (TesseractOCRProvider() if ocr_enabled else NullOCRProvider())
         self.chunker = chunker or DocumentChunker()
-        self.extractor = extractor or DummyContentExtractor()
+        self.extractor = extractor or AIGeminiContentExtractor()
         self.validator = validator or ExtractionValidator()
         self.matcher = matcher or ContentMatcher()
         self.persistence = persistence or MaterialPersistenceService(matcher=self.matcher)
         self.job_service = job_service or ProcessingJobService()
 
-    def run(self, material_id, job_id=None):
-        logger.info("Starting PDF pipeline for material_id=%s, job_id=%s", material_id, job_id)
+    def run(self, material_id, job_id=None, force: bool = False):
+        logger.info("Starting PDF pipeline for material_id=%s, job_id=%s, force=%s", material_id, job_id, force)
 
         # 1. Load Material
         try:
@@ -56,7 +58,7 @@ class PDFProcessingPipeline:
                 raise PDFProcessingError(f"ProcessingJob {job_id} does not exist")
 
             # 3. Idempotency checks
-            if job.status == JobStatus.COMPLETED:
+            if job.status == JobStatus.COMPLETED and not force:
                 logger.info("Job %s is already completed. Skipping processing.", job_id)
                 return job.result
 
@@ -65,9 +67,10 @@ class PDFProcessingPipeline:
                 return None
 
         # If material is already ready and no active job, avoid unnecessary reprocessing
-        if material.status == MaterialStatus.READY and not job:
+        if material.status == MaterialStatus.READY and not job and not force:
             logger.info("Material %s is already ready.", material_id)
             return material
+
 
         # 4. Mark Job & Material as PROCESSING
         if job:
@@ -76,6 +79,10 @@ class PDFProcessingPipeline:
         material.status = MaterialStatus.PROCESSING
         material.error_message = ""
         material.save(update_fields=["status", "error_message", "updated_at"])
+
+        if force:
+            logger.info("Force reprocess: clearing previous lessons for material %s", material_id)
+            material.lessons.all().delete()
 
         try:
             # 5. Resolve file path
@@ -125,11 +132,18 @@ class PDFProcessingPipeline:
             material.save(update_fields=["page_count", "updated_at"])
 
             # 8. OCR fallback if needed
-            pages = apply_ocr_if_needed(pages, self.ocr_provider)
+            def ocr_cb(cur, tot):
+                if job:
+                    ocr_pct = 25 + int((cur / max(tot, 1)) * 20)
+                    self.job_service.update_progress(
+                        job, progress=ocr_pct, current_step=f"ocr_scanning (nhận diện trang {cur}/{tot})"
+                    )
+
+            pages = apply_ocr_if_needed(pages, self.ocr_provider, progress_callback=ocr_cb)
 
             # 9. Chunking
             if job:
-                self.job_service.update_progress(job, progress=40, current_step="chunking")
+                self.job_service.update_progress(job, progress=48, current_step="chunking (phân chia bài học)")
             chunks = self.chunker.chunk(pages)
 
             # 10. Extract, Validate, Match, Persist
@@ -137,13 +151,13 @@ class PDFProcessingPipeline:
             for idx, chunk in enumerate(chunks):
                 chunk_index = idx + 1
                 base_progress = 50
-                range_progress = 20
+                range_progress = 30
                 extract_progress = base_progress + int((idx / max(total_chunks, 1)) * range_progress)
 
                 # Extract
                 if job:
                     self.job_service.update_progress(
-                        job, progress=extract_progress, current_step=f"extracting (chunk {chunk_index}/{total_chunks})"
+                        job, progress=extract_progress, current_step=f"ai_extracting (bóc tách bài {chunk_index}/{total_chunks})"
                     )
                 extracted_data = self.extractor.extract(chunk)
 

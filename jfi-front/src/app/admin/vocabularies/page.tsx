@@ -76,7 +76,7 @@ const isVerb = (type: string) =>
 export default function VocabulariesPage() {
   const { showSuccess, showError } = useToast();
   const [vocabularies, setVocabularies] = useState<Vocabulary[]>([]);
-  const [sources, setSources] = useState<Source[]>([]);
+  // const [sources, setSources] = useState<Source[]>([]);
   const [loading, setLoading] = useState(true);
 
   // Pagination & Filtering
@@ -107,18 +107,18 @@ export default function VocabulariesPage() {
   const [level, setLevel] = useState<JLPTLevel>('N3');
   const [example, setExample] = useState('');
   const [status, setStatus] = useState<ContentStatus>('upload');
-  const [selectedSources, setSelectedSources] = useState<string[]>([]);
+  // const [selectedSources, setSelectedSources] = useState<string[]>([]);
   const [selectedSynonyms, setSelectedSynonyms] = useState<string[]>([]);
   const [synonymSearch, setSynonymSearch] = useState('');
   const [verbFormsMap, setVerbFormsMap] = useState<Record<VerbFormType, string>>(DEFAULT_VERB_FORMS_MAP);
   const [formError, setFormError] = useState<string | null>(null);
 
   // Load static sources list ONCE on mount
-  useEffect(() => {
-    contentApi.getSources().then((sRes) => {
-      setSources(sRes.results || []);
-    }).catch((err) => console.error('Error loading sources:', err));
-  }, []);
+  // useEffect(() => {
+  //   contentApi.getSources().then((sRes) => {
+  //     setSources(sRes.results || []);
+  //   }).catch((err) => console.error('Error loading sources:', err));
+  // }, []);
 
   const loadData = async () => {
     try {
@@ -168,7 +168,7 @@ export default function VocabulariesPage() {
     setLevel('N3');
     setExample('');
     setStatus('upload');
-    setSelectedSources([]);
+    // setSelectedSources([]);
     setSelectedSynonyms([]);
     setSynonymSearch('');
     setVerbFormsMap({ ...DEFAULT_VERB_FORMS_MAP });
@@ -190,7 +190,7 @@ export default function VocabulariesPage() {
       setLevel(detail.level);
       setExample(detail.example || '');
       setStatus(detail.status);
-      setSelectedSources(detail.sources || []);
+      // setSelectedSources(detail.sources || []);
       setSelectedSynonyms(detail.synonyms || []);
       setSynonymSearch('');
 
@@ -212,7 +212,7 @@ export default function VocabulariesPage() {
       setLevel(item.level);
       setExample(item.example || '');
       setStatus(item.status);
-      setSelectedSources(item.sources || []);
+      // setSelectedSources(item.sources || []);
       setSelectedSynonyms(item.synonyms || []);
       setSynonymSearch('');
 
@@ -270,7 +270,7 @@ export default function VocabulariesPage() {
           level,
           example,
           status,
-          sources: selectedSources,
+          // sources: selectedSources,
           synonyms: selectedSynonyms,
           forms: isVerb(wordType) ? validForms : [],
         });
@@ -285,7 +285,7 @@ export default function VocabulariesPage() {
           level,
           example,
           status,
-          sources: selectedSources,
+          // sources: selectedSources,
           synonyms: selectedSynonyms,
           forms: isVerb(wordType) ? validForms : [],
         });
@@ -620,7 +620,7 @@ export default function VocabulariesPage() {
 
         {/* Modal Create/Edit Vocabulary */}
         {isModalOpen && (
-          <div className="fixed inset-0 z-50 flex justify-center p-4 bg-slate-950/80 backdrop-blur-sm overflow-y-auto scrollbar-hide [align-items:safe_center]">
+          <div className="fixed inset-0 z-50 flex justify-center p-4 bg-stone-900/40 backdrop-blur-sm overflow-y-auto scrollbar-hide [align-items:safe_center]">
             <div className="relative w-full max-w-2xl bg-slate-900 border border-slate-800 rounded-2xl p-6 shadow-2xl space-y-6 my-8">
               <div className="flex items-center justify-between border-b border-slate-800 pb-4">
                 <h3 className="text-lg font-bold text-white">
@@ -899,7 +899,7 @@ export default function VocabulariesPage() {
                   </div>
                 </div>
 
-                {/* Sources Selector */}
+                {/* Sources Selector 
                 <div>
                   <label className="block text-xs font-semibold text-slate-400 mb-1">
                     Nguồn Tài Liệu
@@ -931,7 +931,7 @@ export default function VocabulariesPage() {
                       );
                     })}
                   </div>
-                </div>
+                </div>*/}
 
                 <div className="flex items-center justify-end gap-3 pt-4 border-t border-slate-800">
                   <button
@@ -958,7 +958,7 @@ export default function VocabulariesPage() {
 
         {/* Quick Detail View Drawer/Modal */}
         {viewingItem && (
-          <div className="fixed inset-0 z-50 flex justify-center p-4 bg-slate-950/80 backdrop-blur-sm overflow-y-auto scrollbar-hide [align-items:safe_center]">
+          <div className="fixed inset-0 z-50 flex justify-center p-4 bg-stone-900/40 backdrop-blur-sm overflow-y-auto scrollbar-hide [align-items:safe_center]">
             <div className="relative w-full max-w-lg bg-slate-900 border border-slate-800 rounded-2xl p-6 shadow-2xl space-y-5">
               <div className="flex items-start justify-between">
                 <div className="flex items-center gap-3">
@@ -1135,4 +1135,3 @@ export default function VocabulariesPage() {
     </AdminLayout>
   );
 }
-
