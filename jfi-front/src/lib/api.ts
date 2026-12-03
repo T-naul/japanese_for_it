@@ -2,12 +2,11 @@ import axios from "axios";
 import {
   Vocabulary,
   Grammar,
-  Source,
+  Tag,
   ContentStatus,
   PaginatedResponse,
   VocabularyQueryParams,
   GrammarQueryParams,
-  SourceQueryParams,
   ImportResult,
   User,
   LoginCredentials,
@@ -1091,6 +1090,40 @@ export const contentApi = {
   },
 
   // ---------------- Grammars API ----------------
+  getTags: async (): Promise<Tag[]> => {
+    const tags: Tag[] = [];
+    let page = 1;
+    let hasNextPage = true;
+
+    while (hasNextPage) {
+      const res = await apiClient.get<PaginatedResponse<Tag>>('/content/tags/', {
+        params: { page, page_size: 100 },
+      });
+      tags.push(...res.data.results);
+      hasNextPage = Boolean(res.data.next);
+      page += 1;
+    }
+
+    return tags;
+  },
+
+  getAllGrammars: async (): Promise<Grammar[]> => {
+    const grammars: Grammar[] = [];
+    let page = 1;
+    let hasNextPage = true;
+
+    while (hasNextPage) {
+      const res = await apiClient.get<PaginatedResponse<Grammar>>('/content/grammars/', {
+        params: { page, page_size: 100 },
+      });
+      grammars.push(...res.data.results);
+      hasNextPage = Boolean(res.data.next);
+      page += 1;
+    }
+
+    return grammars;
+  },
+
   getGrammars: async (
     params?: GrammarQueryParams,
   ): Promise<PaginatedResponse<Grammar>> => {

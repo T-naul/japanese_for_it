@@ -33,7 +33,11 @@ class Grammar(models.Model):
         blank=True,
         related_name="%(class)s_items",
     )
-
+    synonyms = models.ManyToManyField(
+            "self",
+            symmetrical=True,
+            blank=True,
+        )
     created_at = models.DateTimeField(
         auto_now_add=True,
     )

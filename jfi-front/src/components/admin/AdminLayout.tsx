@@ -60,10 +60,10 @@ const NAV_ITEMS = [
     badge: 'Video',
   },
   {
-    label: 'Nguồn Tài liệu',
-    href: '/admin/sources',
+    label: 'Thẻ & Danh mục',
+    href: '/admin/tags',
     icon: FolderKanban,
-    badge: 'Sources',
+    badge: 'Tags',
   },
   {
     label: 'Duyệt Nội dung',

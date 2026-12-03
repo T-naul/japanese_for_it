@@ -25,12 +25,13 @@ class GrammarService:
         *,
         data,
     ):
-
+        tags = data.pop("tags", [])
+        synonyms = data.pop("synonyms", [])
         grammar = Grammar.objects.create(
             **data
         )
-
-
+        grammar.tags.set(tags)
+        grammar.synonyms.set(synonyms)
 
         return grammar
 
@@ -40,8 +41,10 @@ class GrammarService:
         *,
         grammar,
         data,
-        sources=None,
     ):
+        tags = data.pop("tags", None)
+        synonyms = data.pop("synonyms", None)
+
         for field, value in data.items():
             setattr(
                 grammar,
@@ -53,10 +56,10 @@ class GrammarService:
 
         grammar.save()
 
-        if sources is not None:
-            grammar.sources.set(
-                sources
-            )
+        if tags is not None:
+            grammar.tags.set(tags)
+        if synonyms is not None:
+            grammar.synonyms.set(synonyms)
 
         return grammar
 

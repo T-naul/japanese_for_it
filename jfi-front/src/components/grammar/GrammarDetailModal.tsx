@@ -74,6 +74,7 @@ export default function GrammarDetailModal({
   const examples = [...(item.examples ?? [])].sort((a, b) => a.order - b.order);
   const levelTags = item.tags?.filter((tag) => tag.category.slug === 'level') ?? [];
   const otherTags = item.tags?.filter((tag) => tag.category.slug !== 'level') ?? [];
+  const synonyms = item.synonyms_detail ?? [];
 
   const toggleTranslation = (id: string) => {
     setVisibleTranslations((current) => {
@@ -229,6 +230,30 @@ export default function GrammarDetailModal({
                   </Badge>
                 ))}
               </div>
+            )}
+
+            {synonyms.length > 0 && (
+              <SectionCard title="Ngữ pháp đồng nghĩa" icon={<BookOpen aria-hidden="true" />}>
+                <ul className="space-y-2">
+                  {synonyms.map((synonym) => (
+                    <li
+                      key={synonym.id}
+                      className="rounded-xl border border-stone-200 bg-white px-3 py-2.5"
+                    >
+                      <p className="font-bold text-stone-900">
+                        {showFurigana && synonym.pattern_with_furigana ? (
+                          <FuriganaText text={synonym.pattern_with_furigana} />
+                        ) : (
+                          synonym.pattern
+                        )}
+                      </p>
+                      <p className="mt-1 whitespace-pre-wrap text-sm text-stone-600">
+                        {synonym.meaning}
+                      </p>
+                    </li>
+                  ))}
+                </ul>
+              </SectionCard>
             )}
 
             <section aria-labelledby="grammar-examples-title" className="space-y-3">

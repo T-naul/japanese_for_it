@@ -127,7 +127,7 @@ export interface GrammarExample {
   order: number;
 }
 export interface TagCategory {
-  id: number;                      
+  id: string;
   name: string;
   slug: string;
   description?: string;
@@ -135,7 +135,7 @@ export interface TagCategory {
 }
 
 export interface Tag {
-  id: number;                      
+  id: string;
   name: string;
   slug: string;
   category: TagCategory;
@@ -145,7 +145,7 @@ export interface Tag {
 // Kiểu ghi: dữ liệu gửi lên
 export type GrammarExamplePayload = Omit<GrammarExample, 'id'>;
 export type TagCategoryPayload = Omit<TagCategory, 'id'>;
-export type TagPayload = Omit<Tag, 'id'> & { category: number };
+export type TagPayload = Omit<Tag, 'id' | 'category'> & { category_id: string };
 
 export interface Grammar {
   id: string;
@@ -156,12 +156,20 @@ export interface Grammar {
   explanation: string;
   examples: GrammarExample[];
   tags?: Tag[];
+  synonyms?: string[];
+  synonyms_detail?: GrammarSynonymDetail[];
   status: ContentStatus;
   version: number;
   created_at: string;
   updated_at: string;
 }
 
+export interface GrammarSynonymDetail {
+  id: string;
+  pattern: string;
+  meaning: string;
+  pattern_with_furigana?: string;
+}
 
 
 export interface GrammarPayload {
@@ -171,7 +179,8 @@ export interface GrammarPayload {
   structure: string;
   explanation: string;
   status: ContentStatus;
-  tags?: TagPayload[];
+  tag_ids?: string[];
+  synonyms?: string[];
   examples: GrammarExamplePayload[];  
   version?: number;
   updated_at?: string;

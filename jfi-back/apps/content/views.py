@@ -108,6 +108,8 @@ class VocabularyViewSet(viewsets.ModelViewSet):
 class GrammarViewSet(viewsets.ModelViewSet):
     queryset = Grammar.objects.all().prefetch_related(
         "examples",
+        "tags__category",
+        "synonyms",
     )
     serializer_class = GrammarSerializer
     pagination_class = StandardResultsSetPagination

@@ -9,51 +9,81 @@ export function useDragScroll<T extends HTMLElement>() {
 
     let isDown = false;
     let startX = 0;
-    let scrollLeft = 0;
-    let moved = false;
+    let startScrollLeft = 0;
+    let dragged = false;
+    let suppressClick = false;
+    let clickResetTimer: number | undefined;
+    let previousUserSelect = '';
 
-    const onMouseDown = (e: MouseEvent) => {
-      isDown = true;
-      moved = false;
-      el.classList.add('cursor-grabbing');
-      startX = e.pageX - el.offsetLeft;
-      scrollLeft = el.scrollLeft;
+    const stopDragging = () => {
+      isDown = false;
+      window.removeEventListener('mousemove', onMouseMove);
+      window.removeEventListener('mouseup', onMouseUp);
+      el.classList.remove('cursor-grabbing');
+      el.style.userSelect = previousUserSelect;
+
+      if (dragged) {
+        suppressClick = true;
+        clickResetTimer = window.setTimeout(() => {
+          suppressClick = false;
+        }, 0);
+      }
+
+      dragged = false;
     };
 
-    const onMouseLeaveOrUp = () => {
-      isDown = false;
-      el.classList.remove('cursor-grabbing');
+    const onMouseDown = (e: MouseEvent) => {
+      if (e.button !== 0 || isDown) return;
+
+      isDown = true;
+      startX = e.clientX;
+      startScrollLeft = el.scrollLeft;
+      previousUserSelect = el.style.userSelect;
+      el.style.userSelect = 'none';
+
+      window.addEventListener('mousemove', onMouseMove);
+      window.addEventListener('mouseup', onMouseUp);
     };
 
     const onMouseMove = (e: MouseEvent) => {
       if (!isDown) return;
+
+      const walk = e.clientX - startX;
+      if (Math.abs(walk) <= 5) return;
+
+      dragged = true;
       e.preventDefault();
-      const x = e.pageX - el.offsetLeft;
-      const walk = x - startX;
-      if (Math.abs(walk) > 5) moved = true; // phân biệt kéo với click
-      el.scrollLeft = scrollLeft - walk;
+      el.classList.add('cursor-grabbing');
+      el.scrollLeft = startScrollLeft - walk;
     };
 
-    // Chặn click (vd nút Sửa/Xóa) bị kích hoạt nhầm sau khi vừa kéo
     const onClickCapture = (e: MouseEvent) => {
-      if (moved) {
+      if (suppressClick) {
         e.stopPropagation();
         e.preventDefault();
+        suppressClick = false;
+        if (clickResetTimer !== undefined) {
+          window.clearTimeout(clickResetTimer);
+        }
       }
     };
 
+    const onMouseUp = () => {
+      if (isDown) stopDragging();
+    };
+
+    el.classList.add('cursor-grab');
     el.addEventListener('mousedown', onMouseDown);
-    el.addEventListener('mouseleave', onMouseLeaveOrUp);
-    el.addEventListener('mouseup', onMouseLeaveOrUp);
-    el.addEventListener('mousemove', onMouseMove);
     el.addEventListener('click', onClickCapture, true);
 
     return () => {
+      if (isDown) stopDragging();
+      el.classList.remove('cursor-grab');
       el.removeEventListener('mousedown', onMouseDown);
-      el.removeEventListener('mouseleave', onMouseLeaveOrUp);
-      el.removeEventListener('mouseup', onMouseLeaveOrUp);
-      el.removeEventListener('mousemove', onMouseMove);
       el.removeEventListener('click', onClickCapture, true);
+      if (clickResetTimer !== undefined) {
+        window.clearTimeout(clickResetTimer);
+      }
     };
   }, []);
 

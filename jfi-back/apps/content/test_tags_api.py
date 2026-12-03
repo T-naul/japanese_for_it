@@ -3,6 +3,7 @@ from rest_framework import status
 from rest_framework.test import APITestCase
 
 from apps.content.models.commons import Tag, TagCategory
+from apps.content.models.grammar import Grammar
 
 
 class TagAPITestCase(APITestCase):
@@ -92,3 +93,126 @@ class TagAPITestCase(APITestCase):
         response = self.client.delete(detail_url)
         self.assertEqual(response.status_code, status.HTTP_204_NO_CONTENT)
         self.assertFalse(Tag.objects.filter(id=tag_id).exists())
+
+    def test_grammar_create_and_update_tags(self):
+        category = TagCategory.objects.create(name="Level", slug="level")
+        first_tag = Tag.objects.create(
+            category=category,
+            name="N3",
+            slug="n3",
+        )
+        second_tag = Tag.objects.create(
+            category=category,
+            name="N2",
+            slug="n2",
+        )
+
+        response = self.client.post(
+            "/api/content/grammars/",
+            {
+                "pattern": "～に沿って",
+                "meaning": "Theo",
+                "tag_ids": [str(first_tag.id)],
+            },
+            format="json",
+        )
+
+        self.assertEqual(response.status_code, status.HTTP_201_CREATED)
+        grammar_id = response.data["id"]
+        self.assertEqual([tag["id"] for tag in response.data["tags"]], [str(first_tag.id)])
+
+        response = self.client.patch(
+            f"/api/content/grammars/{grammar_id}/",
+            {"tag_ids": [str(second_tag.id)]},
+            format="json",
+        )
+
+        self.assertEqual(response.status_code, status.HTTP_200_OK)
+        self.assertEqual([tag["id"] for tag in response.data["tags"]], [str(second_tag.id)])
+        self.assertEqual(
+            list(Grammar.objects.get(id=grammar_id).tags.values_list("id", flat=True)),
+            [second_tag.id],
+        )
+
+    def test_grammar_create_and_update_synonyms(self):
+        first_synonym = Grammar.objects.create(
+            pattern="～に沿って",
+            meaning="Theo",
+        )
+        second_synonym = Grammar.objects.create(
+            pattern="～に従って",
+            meaning="Theo",
+        )
+
+        response = self.client.post(
+            "/api/content/grammars/",
+            {
+                "pattern": "～に基づいて",
+                "meaning": "Dựa trên",
+                "synonyms": [str(first_synonym.id)],
+            },
+            format="json",
+        )
+
+        self.assertEqual(response.status_code, status.HTTP_201_CREATED)
+        grammar_id = response.data["id"]
+        self.assertEqual(
+            [str(synonym_id) for synonym_id in response.data["synonyms"]],
+            [str(first_synonym.id)],
+        )
+        self.assertEqual(
+            response.data["synonyms_detail"],
+            [
+                {
+                    "id": str(first_synonym.id),
+                    "pattern": first_synonym.pattern,
+                    "meaning": first_synonym.meaning,
+                    "pattern_with_furigana": first_synonym.pattern_with_furigana,
+                }
+            ],
+        )
+        linked_synonym_ids = [
+            str(synonym_id)
+            for synonym_id in first_synonym.synonyms.values_list("id", flat=True)
+        ]
+        self.assertIn(str(grammar_id), linked_synonym_ids)
+
+        detail_url = f"/api/content/grammars/{grammar_id}/"
+        response = self.client.patch(
+            detail_url,
+            {"synonyms": [str(grammar_id)]},
+            format="json",
+        )
+        self.assertEqual(response.status_code, status.HTTP_400_BAD_REQUEST)
+
+        response = self.client.patch(
+            detail_url,
+            {"meaning": "Dựa vào"},
+            format="json",
+        )
+        self.assertEqual(response.status_code, status.HTTP_200_OK)
+        self.assertEqual(
+            [str(synonym_id) for synonym_id in response.data["synonyms"]],
+            [str(first_synonym.id)],
+        )
+
+        response = self.client.patch(
+            detail_url,
+            {"synonyms": [str(second_synonym.id)]},
+            format="json",
+        )
+        self.assertEqual(response.status_code, status.HTTP_200_OK)
+        self.assertEqual(
+            [str(synonym_id) for synonym_id in response.data["synonyms"]],
+            [str(second_synonym.id)],
+        )
+        self.assertEqual(response.data["synonyms_detail"][0]["id"], str(second_synonym.id))
+
+        response = self.client.patch(
+            detail_url,
+            {"synonyms": []},
+            format="json",
+        )
+        self.assertEqual(response.status_code, status.HTTP_200_OK)
+        self.assertEqual(response.data["synonyms"], [])
+        self.assertEqual(response.data["synonyms_detail"], [])

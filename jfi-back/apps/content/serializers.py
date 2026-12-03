@@ -192,7 +192,39 @@ class GrammarSerializer(
     serializers.ModelSerializer
 ):
     tags = TagSerializer(many=True, read_only=True)
+    tag_ids = serializers.PrimaryKeyRelatedField(
+        source="tags",
+        queryset=Tag.objects.all(),
+        many=True,
+        required=False,
+        write_only=True,
+    )
+    synonyms = serializers.PrimaryKeyRelatedField(
+        many=True,
+        queryset=Grammar.objects.all(),
+        required=False,
+    )
+    synonyms_detail = serializers.SerializerMethodField()
     examples = GrammarExampleSerializer(many=True, read_only=True)
+
+    def get_synonyms_detail(self, instance):
+        return [
+            {
+                "id": str(synonym.id),
+                "pattern": synonym.pattern,
+                "meaning": synonym.meaning,
+                "pattern_with_furigana": synonym.pattern_with_furigana,
+            }
+            for synonym in instance.synonyms.all()
+        ]
+
+    def validate_synonyms(self, value):
+        if self.instance and any(synonym.pk == self.instance.pk for synonym in value):
+            raise serializers.ValidationError(
+                "A grammar cannot be a synonym of itself."
+            )
+        return value
+
     class Meta:
         model = Grammar
 
@@ -204,6 +236,9 @@ class GrammarSerializer(
             "structure",
             "explanation",
             "tags",
+            "tag_ids",
+            "synonyms",
+            "synonyms_detail",
             "examples",
             "status",
             "version",

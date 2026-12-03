@@ -1,29 +1,39 @@
-
 function FuriganaText({ text }: { text: string }) {
-    // Tách các đoạn dạng "漢字[かな]" hoặc "漢字(かな)"
-    const parts = text.split(/(\S+?(?:\[[^\]]+?\]|\([^)]+?\)))/g);
+    // Chỉ bắt chuỗi Hán tự (CJK + 々) ngay trước (đọc) hoặc [đọc]
+    const regex = /([\u4E00-\u9FFF\u3005]+)(?:\[([^\]]+)\]|\(([^)]+)\))/g;
 
-    return (
-        <>
-            {parts.map((part, i) => {
-                const match = part.match(/^(\S+?)(?:\[([^\]]+?)\]|\(([^)]+?)\))$/);
+    const nodes: React.ReactNode[] = [];
+    let lastIndex = 0;
+    let key = 0;
+    let match: RegExpExecArray | null;
 
-                if (match) {
-                    const [, kanji, bracketReading, parenthesisReading] = match;
-                    const reading = bracketReading || parenthesisReading;
+    while ((match = regex.exec(text)) !== null) {
+        const [full, kanji, bracketReading, parenReading] = match;
+        const reading = bracketReading || parenReading;
 
-                    return (
-                        <ruby key={i}>
-                            {kanji}
-                            <rt>{reading}</rt>
-                        </ruby>
-                    );
-                }
+        // Phần chữ thường nằm trước cụm kanji(đọc) này
+        if (match.index > lastIndex) {
+            nodes.push(
+                <span key={key++}>{text.slice(lastIndex, match.index)}</span>
+            );
+        }
 
-                return <span key={i}>{part}</span>;
-            })}
-        </>
-    );
+        nodes.push(
+            <ruby key={key++}>
+                {kanji}
+                <rt>{reading}</rt>
+            </ruby>
+        );
+
+        lastIndex = match.index + full.length;
+    }
+
+    // Phần chữ thường còn lại sau cụm cuối cùng
+    if (lastIndex < text.length) {
+        nodes.push(<span key={key++}>{text.slice(lastIndex)}</span>);
+    }
+
+    return <>{nodes}</>;
 }
 
 export { FuriganaText };
